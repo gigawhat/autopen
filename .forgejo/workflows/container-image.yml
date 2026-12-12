@@ -135,58 +135,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # TEMPORARY (C12 t_38eed5e3): pipeline probe — the env diagnostics
-      # (run 121) proved the runner healthy: docker client 29.10.1, daemon
-      # reachable via /var/run/docker.sock (root:986), buildx 0.39.1 default
-      # driver, jq 1.6, github reachable, host arch x86_64 (hostname runner-1).
-      # The runs still fail in ~52 s — so this probe times each suspect
-      # operation (base pulls, tool downloads, the build itself) into a
-      # journal uploaded as an artifact. Removed once the dry run validates.
-      - name: "Pipeline probe (temporary — time each suspect)"
-        continue-on-error: true
-        run: |
-          J="$GITHUB_WORKSPACE/run-journal.txt"
-          j() { echo "$(date -u +%FT%TZ) $*" >> "$J"; }
-          j "=== pipeline probe start (host=$(hostname) arch=$(uname -m)) ==="
-          t0=$(date +%s)
-          if docker pull "golang:1.27@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb" >/tmp/p1.log 2>&1; then
-            j "golang base pull OK $(($(date +%s)-t0))s"
-          else
-            j "golang base pull FAIL $(($(date +%s)-t0))s: $(tail -2 /tmp/p1.log | tr '\n' ' ')"
-          fi
-          t0=$(date +%s)
-          if docker pull "gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab" >/tmp/p2.log 2>&1; then
-            j "distroless base pull OK $(($(date +%s)-t0))s"
-          else
-            j "distroless base pull FAIL $(($(date +%s)-t0))s: $(tail -2 /tmp/p2.log | tr '\n' ' ')"
-          fi
-          t0=$(date +%s)
-          if curl -fsSL --max-time 120 -o /tmp/syft.tgz "https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_amd64.tar.gz" >/tmp/p3.log 2>&1; then
-            j "syft download OK $(($(date +%s)-t0))s $(stat -c%s /tmp/syft.tgz 2>/dev/null) bytes"
-          else
-            j "syft download FAIL $(($(date +%s)-t0))s: $(tail -2 /tmp/p3.log | tr '\n' ' ')"
-          fi
-          t0=$(date +%s)
-          if curl -fsSL --max-time 180 -o /tmp/trivy.tgz "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz" >/tmp/p4.log 2>&1; then
-            j "trivy download OK $(($(date +%s)-t0))s $(stat -c%s /tmp/trivy.tgz 2>/dev/null) bytes"
-          else
-            j "trivy download FAIL $(($(date +%s)-t0))s: $(tail -2 /tmp/p4.log | tr '\n' ' ')"
-          fi
-          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "https://proxy.golang.org/github.com/google/go-github/@v/list" 2>/dev/null || echo fail)
-          j "proxy.golang.org reachable: $code"
-          t0=$(date +%s)
-          if docker buildx build --platform linux/amd64 --file ./Dockerfile --build-arg VERSION=0.1.0 --build-arg GIT_SHA=probe --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" --load --tag autopen:probe . >/tmp/p5.log 2>&1; then
-            j "buildx build --load OK $(($(date +%s)-t0))s"
-          else
-            j "buildx build --load FAIL $(($(date +%s)-t0))s: $(tail -6 /tmp/p5.log | tr '\n' ' ')"
-          fi
-          if docker image inspect --format 'probe image: {{.Id}} size={{.Size}}' autopen:probe >> "$J" 2>/dev/null; then
-            :
-          else
-            j "probe image not present"
-          fi
-          j "=== pipeline probe end ==="
-          cat "$J"
+      # TEMPORARY (C12 t_38eed5e3): per-step journaling — run logs are not
+      # readable by a non-admin token, so every step appends its outcome to
+      # run-journal.txt (workspace-persistent) and the upload step ships it
+      # as an artifact. Removed once the dry run validates.
 
       - name: "Upload journal (temporary)"
         if: always()
@@ -202,20 +154,26 @@ jobs:
       - name: Preflight (docker client + daemon + jq)
         run: |
           set -euo pipefail
+          J="$GITHUB_WORKSPACE/run-journal.txt"
+          j() { echo "$(date -u +%FT%TZ) $*" >> "$J"; }
           echo "runner host: $(hostname) arch: $(uname -m)"
           if ! command -v docker >/dev/null 2>&1; then
-            echo "::error::docker CLI missing from the job image (probe U3: the act-24.04 image ships docker 29.x)"
+            j "preflight FAIL: docker CLI missing"
+            echo "::error::docker CLI missing from the job image (env probe: the act-24.04 image ships docker 29.x)"
             exit 1
           fi
           if ! docker info --format 'docker server: {{.ServerVersion}} storage-driver: {{.Driver}}'; then
-            echo "::error::cannot reach the Docker daemon from the job container — check container.docker_host in the forgejo-runner config.yaml (probe U2: no /var/run/docker.sock inside the job)"
+            j "preflight FAIL: cannot reach the Docker daemon"
+            echo "::error::cannot reach the Docker daemon from the job container — check container.docker_host in the forgejo-runner config.yaml (env probe: /var/run/docker.sock present on the current runner)"
             exit 1
           fi
           docker buildx version
           if ! jq --version; then
+            j "preflight FAIL: jq missing"
             echo "::error::jq missing from the job image — the build-metadata parse needs it"
             exit 1
           fi
+          j "preflight OK host=$(hostname) arch=$(uname -m) docker=$(docker info --format '{{.ServerVersion}}') socket=$( [ -S /var/run/docker.sock ] && echo present || echo absent )"
           # Isolate registry credentials in a per-job 0700 config dir on this
           # persistent runner; removed again in the cleanup step.
           RUNNER_TEMP="${RUNNER_TEMP:-$GITHUB_WORKSPACE/.runnertmp}"
@@ -228,13 +186,19 @@ jobs:
       - name: Bootstrap syft (buildx --sbom generator)
         run: |
           set -euo pipefail
+          J="$GITHUB_WORKSPACE/run-journal.txt"
+          j() { echo "$(date -u +%FT%TZ) $*" >> "$J"; }
           BIN="$GITHUB_WORKSPACE/.bin"
           mkdir -p "$BIN"
           export PATH="$BIN:$PATH"
           if [ "$(command -v syft >/dev/null 2>&1 && syft --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)" != "${SYFT_VERSION#v}" ]; then
-            curl -fsSL -o "$BIN/syft.tgz" "https://github.com/anchore/syft/releases/download/${SYFT_VERSION}/syft_1.57.2_linux_amd64.tar.gz"
+            if ! curl -fsSL -o "$BIN/syft.tgz" "https://github.com/anchore/syft/releases/download/${SYFT_VERSION}/syft_1.57.2_linux_amd64.tar.gz"; then
+              j "syft bootstrap FAIL: download"
+              exit 1
+            fi
             got=$(sha256sum "$BIN/syft.tgz" | cut -d' ' -f1)
             if [ "$SYFT_SHA256" != "$got" ]; then
+              j "syft bootstrap FAIL: checksum want=$SYFT_SHA256 got=$got"
               echo "syft checksum mismatch: want=$SYFT_SHA256 got=$got" >&2
               exit 1
             fi
@@ -246,18 +210,25 @@ jobs:
             chmod +x "$BIN/syft"
           fi
           echo "$BIN" >> "$GITHUB_PATH"
+          j "syft bootstrap OK: $(syft --version 2>/dev/null | head -1)"
           syft --version
 
       - name: Bootstrap trivy (vulnerability scanner)
         run: |
           set -euo pipefail
+          J="$GITHUB_WORKSPACE/run-journal.txt"
+          j() { echo "$(date -u +%FT%TZ) $*" >> "$J"; }
           BIN="$GITHUB_WORKSPACE/.bin"
           mkdir -p "$BIN"
           export PATH="$BIN:$PATH"
           if [ "$(command -v trivy >/dev/null 2>&1 && trivy --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)" != "${TRIVY_VERSION#v}" ]; then
-            curl -fsSL -o "$BIN/trivy.tgz" "https://github.com/aquasecurity/trivy/releases/download/${TRIVY_VERSION}/trivy_${TRIVY_VERSION#v}_Linux-64bit.tar.gz"
+            if ! curl -fsSL -o "$BIN/trivy.tgz" "https://github.com/aquasecurity/trivy/releases/download/${TRIVY_VERSION}/trivy_${TRIVY_VERSION#v}_Linux-64bit.tar.gz"; then
+              j "trivy bootstrap FAIL: download"
+              exit 1
+            fi
             got=$(sha256sum "$BIN/trivy.tgz" | cut -d' ' -f1)
             if [ "$TRIVY_SHA256" != "$got" ]; then
+              j "trivy bootstrap FAIL: checksum want=$TRIVY_SHA256 got=$got"
               echo "trivy checksum mismatch: want=$TRIVY_SHA256 got=$got" >&2
               exit 1
             fi
@@ -269,6 +240,7 @@ jobs:
             chmod +x "$BIN/trivy"
           fi
           echo "$BIN" >> "$GITHUB_PATH"
+          j "trivy bootstrap OK: $(trivy --version 2>/dev/null | head -1)"
           trivy --version
 
       # Tags + build-arg values, resolved in one place so the build, the
@@ -283,6 +255,8 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+          J="$GITHUB_WORKSPACE/run-journal.txt"
+          j() { echo "$(date -u +%FT%TZ) $*" >> "$J"; }
           short_sha="$(git rev-parse --short=7 HEAD)"
           image_path="$(printf '%s' "$REPO" | tr '[:upper:]' '[:lower:]')"
           image="$REGISTRY/$image_path"
@@ -294,6 +268,7 @@ jobs:
           elif [ "$REF" = "refs/heads/main" ]; then
             tags="$tags,$image:latest"
           fi
+          j "meta: event=$EVENT ref=$REF tags=$tags"
 
           # VERSION: the nearest release tag when one exists (none yet — the
           # repo is untagged); until then the MVP baseline the Dockerfile
@@ -371,14 +346,26 @@ jobs:
             # secretless, never-pushing run may use.
             args+=(--load)
           fi
-          docker buildx build "${args[@]}" .
+          J="$GITHUB_WORKSPACE/run-journal.txt"
+          j() { echo "$(date -u +%FT%TZ) $*" >> "$J"; }
+          if docker buildx build "${args[@]}" . >"$GITHUB_WORKSPACE/build.log" 2>&1; then
+            j "build OK publish=$IS_PUBLISH tags=$TAGS"
+          else
+            rc=$?
+            j "build FAIL rc=$rc: $(tail -10 "$GITHUB_WORKSPACE/build.log" | tr '\n' '|')"
+            cat "$GITHUB_WORKSPACE/build.log"
+            echo "::error::docker buildx build failed (last lines above)"
+            exit 1
+          fi
 
           digest="$(jq -r '.containerimage.digest // empty' "$meta_file" 2>/dev/null || true)"
           if [ -z "$digest" ]; then
+            j "build FAIL: no digest in metadata file"
             echo "::error::build recorded no image digest — nothing to verify"
             exit 1
           fi
           echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          j "build digest: $digest"
           echo "Build digest: $digest"
 
       - name: Verify published image (pull + platform)
@@ -407,6 +394,8 @@ jobs:
           TRIVY_CACHE_DIR: "$GITHUB_WORKSPACE/.cache/trivy" # persistent workspace: the vuln DB survives across runs on this runner
         run: |
           set -euo pipefail
+          J="$GITHUB_WORKSPACE/run-journal.txt"
+          j() { echo "$(date -u +%FT%TZ) $*" >> "$J"; }
           # Gate (documented in the header): HIGH + CRITICAL, unfixed findings
           # ignored — a base re-pin per docker/BASE_IMAGES.md is the escape
           # hatch the gate forces when a fixable finding lands. On PRs the
@@ -415,12 +404,21 @@ jobs:
           export TRIVY_SEVERITY="HIGH,CRITICAL"
           export TRIVY_IGNORE_UNFIXED=true
           export TRIVY_TIMEOUT=10m
-          trivy image --exit-code 1 --scanners vuln,secret --format table "${TAGS%%,*}"
+          if trivy image --exit-code 1 --scanners vuln,secret --format table "${TAGS%%,*}" >"$GITHUB_WORKSPACE/trivy.log" 2>&1; then
+            j "trivy gate PASS: no fixable HIGH/CRITICAL in ${TAGS%%,*}"
+          else
+            rc=$?
+            j "trivy gate FAIL rc=$rc: $(tail -12 "$GITHUB_WORKSPACE/trivy.log" | tr '\n' '|')"
+            cat "$GITHUB_WORKSPACE/trivy.log"
+            exit 1
+          fi
           echo "trivy gate passed: no fixable HIGH/CRITICAL findings"
 
       - name: Smoke test (run the container, poll the probes)
         run: |
           set -euo pipefail
+          J="$GITHUB_WORKSPACE/run-journal.txt"
+          j() { echo "$(date -u +%FT%TZ) $*" >> "$J"; }
           tag="${TAGS%%,*}"
           port=$((20000 + RANDOM % 20000))
           name="autopen-smoke-$RANDOM-$$"
@@ -436,14 +434,20 @@ jobs:
             '-----END EC PRIVATE KEY-----')"
           session_key="$(head -c 32 /dev/urandom | base64 | tr -d '\n')"
 
-          cid="$(docker run -d --name "$name" \
+          if ! cid="$(docker run -d --name "$name" \
             -e GITHUB_APP_ID=123456 \
             -e "GITHUB_APP_PRIVATE_KEY=$smoke_key" \
             -e GITHUB_CLIENT_ID=ci-smoke \
             -e GITHUB_CLIENT_SECRET=ci-smoke-secret \
             -e "SESSION_KEY=$session_key" \
-            -p "127.0.0.1:${port}:8080" "$tag")"
+            -p "127.0.0.1:${port}:8080" "$tag" 2>"$GITHUB_WORKSPACE/smoke-run.log")"; then
+            rc=$?
+            j "smoke FAIL: docker run rc=$rc: $(tail -5 "$GITHUB_WORKSPACE/smoke-run.log" | tr '\n' '|')"
+            cat "$GITHUB_WORKSPACE/smoke-run.log"
+            exit 1
+          fi
           app_ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$cid" 2>/dev/null || true)"
+          j "smoke: container up tag=$tag port=$port app_ip=$app_ip"
 
           probe() { # $1 = host:port
             h="$(curl -s -o /dev/null -w '%{http_code}' "http://$1/healthz" || true)"
@@ -461,10 +465,12 @@ jobs:
           docker rm -f "$cid" >/dev/null 2>&1 || true
 
           if [ "$ok" != "true" ]; then
+            j "smoke FAIL: probes never both 200 state=${state:-<gone>} logs: $(docker logs "$cid" 2>&1 | tail -8 | tr '\n' '|')"
             echo "::error::smoke test failed — /healthz + /readyz did not both return 200 (container $name on port $port, state=${state:-<gone>})"
             docker logs "$cid" 2>&1 | tail -40 || true
             exit 1
           fi
+          j "smoke OK: /healthz + /readyz 200 (container $name, port $port)"
           echo "smoke OK: /healthz + /readyz answered 200 (container $name, port $port)"
 
       - name: Upload SBOM artifact
