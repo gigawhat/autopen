@@ -8,6 +8,7 @@
 - **Carried-forward declaration:** the planner changed **no** assumption in this pass. A-1..A-36 are quoted verbatim from the audit (including BLOCKING/NON-BLOCKING tags); A-37..A-52 are adopted verbatim from the architecture note. New material is confined to phase sequencing, profile ownership, rollback strategies, and the Git & Single-PR workflow.
 - **Change rule:** a contract change (env var, `Code`, audit field, route, message string, file ownership, dependency) is a change to THIS doc first, then code + tests in the same or a following card. Where this doc conflicts with `docs/PRD.md`, the PRD wins unless the PRD owner acks the change (pending acks: A-1, A-2, A-11).
 - **Workflow:** ALL MVP work lands on the single shared branch `feat/mvp`; exactly ONE PR (`feat/mvp` → `main`) is opened at the end by the final task. See §Git & Single-PR Workflow — those rules are non-negotiable.
+- **Amendment (2026-12-11, t_9b247143, from Gate B t_9f7d5e1b):** §File Ownership Map gains **rules O-1…O-4** — O-1 splits `go.mod`/`go.sum` ownership into a **C0-only pin set** vs **any-card tidy bookkeeping** with a named no-pin-changed evidence command; O-2 scopes **planning artefacts** to their authoring planning card; O-3 resolves the Phase-0-vs-C12 `.forgejo/workflows/ci.yml` genesis contradiction in one place (delegate authorship); O-4 makes **map completeness a planner-side gate** instead of a reviewer's inference. Plan-text only: no REQ/OOS/A, contract, gate-outcome or shipped file changed. Gate B's **PASS** at `32b8665` and the MVP as shipped stand unchanged.
 
 ---
 
@@ -332,7 +333,7 @@ Fourteen components. Each lists concrete files (the single source for the File O
 
 - **Files:** `go.mod`, `go.sum`, `.gitignore`, `.golangci.yml`, `Makefile` (A-48, optional), `doc.go` + `doc_test.go` (root package doc + scaffold-integrity pin test; ratifies Phase-0 deviation D1 — gate P0's commands 4/5/7 are unsatisfiable on a zero-package tree, so the module needs one non-application package; review t_d831c1dd).
 - **Owns:** Go module definition (module `forgejo.tailf3731.ts.net/gigawhat/autopen`, `go 1.27`, REQ-21); dependency set + versions (A-36: latest stable at scaffold time, recorded in `go.mod`/`go.sum`); lint config; ignore rules; optional make wrapper for AGENTS.md commands.
-- **Does NOT own:** any application code, any test other than the root scaffold-integrity test (`doc_test.go`, D1), any file under `internal/`, `cmd/`, `docs/`, `deploy/`, `.forgejo/`.
+- **Does NOT own:** any application code, any test other than the root scaffold-integrity test (`doc_test.go`, D1), any file under `internal/`, `cmd/`, `docs/`, `deploy/`, and any **CI semantics** under `.forgejo/` — the Phase-0 CI skeleton is the one `.forgejo/` file C0 authors, and only as **C12's delegate** (ownership rule O-3). It equally does not own the **pin-set-exempt** part of `go.mod`/`go.sum`: those two files' `// indirect` and `go.sum` bookkeeping belongs to every card (rule O-1).
 - **REQs:** REQ-21 (module/stack); gates the build/test/lint commands for every other component.
 
 #### C1 — GitHub API spike (REQ-55, critical path)
@@ -425,14 +426,14 @@ Fourteen components. Each lists concrete files (the single source for the File O
 
 #### C11 — Documentation
 
-- **Files:** `README.md` (replaces stub, REQ-50), `docs/runbook.md` (REQ-51, AGENTS.md path), `docs/notes/architecture-and-contracts.md` (architecture note — planning reference after merge).
+- **Files:** `README.md` (replaces stub, REQ-50), `docs/runbook.md` (REQ-51, AGENTS.md path). *(The architecture note `docs/notes/architecture-and-contracts.md` was listed here in earlier revisions of this map; it is an O-2 planning artefact authored by the architecture planning card, and C11 owns no edit of it.)*
 - **Owns:** README = what/why/quickstart (App install → submit → where logs go) + link to runbook; runbook = GitHub App creation (permission matrix A-6, callback URL registration, client secret handling) + installation, k8s deployment incl. placeholder table, the code-owner caveat (REQ-8, static text A-22), log-pipeline retention ≥ 13 months + immutability + HA (REQ-16/49, R7), GHES via `GITHUB_API_BASE` (A-16), drain/PDB note (A-28).
 - **Does NOT own:** code, `docs/PRD.md` (frozen; changes need the PRD owner), `AGENTS.md` (frozen; the A-35 pointer fix is a later docs change, not MVP), the audit doc (frozen reference).
 - **REQs:** REQ-8, REQ-16, REQ-40, REQ-48, REQ-49, REQ-50, REQ-51.
 
 #### C12 — CI
 
-- **Files:** `.forgejo/workflows/ci.yml` (A-30).
+- **Files:** `.forgejo/workflows/ci.yml` (A-30) — **C12 owns this file for its whole life; its initial skeleton is authored by Phase 0 as C12's delegate (File Ownership Map rule O-3), which is why one component writes it in two phases without a second owner ever existing.**
 - **Owns:** Forgejo Actions workflow: `go build ./...`, `go vet ./...`, `go test -race ./...`, `golangci-lint run` (version pinned in the workflow; AGENTS.md commands, REQ-52/53 run here); gated E2E job (REQ-54) that runs only when its secrets are present (A-30: runner availability unverified — verify on this card).
 - **Does NOT own:** image publishing/CD (OOS-22), lint rules (C0's `.golangci.yml`), test code (C5/C8/C13).
 - **REQs:** REQ-17 (no-secrets assertion runs in CI), REQ-53 (integration in CI), REQ-54 (gated E2E).
@@ -918,10 +919,84 @@ This is infra self-monitoring only — no alerting, no break-glass dashboards (O
 
 Single-writer rule: **each file has exactly one owning component; no other component's card may create or modify it.** Directory-level notes are convenience only — the per-file table governs. Frozen files (no owner; any change is a scope/docs change outside MVP) are listed last. Hotspots (audit §5) are marked.
 
+**Scope of this map.** The map governs every path that **lands on the implementation branch**, and a path counts as owned if it is covered by **either** a table row **or** one of the four ownership rules O-1…O-4 below (Gate B, t_9b247143). Rule coverage is not a loophole: it is the part of the contract that describes ownership which is *declarative* (one owner of a decision) rather than *exclusive* (one writer of bytes). A B4 reviewer must cross-check a card's file list against the rows **and** the rules, and fail a card only when neither covers it.
+
+### O-1 — `go.mod` / `go.sum`: C0 owns the pin set, every card owns its own tidy bookkeeping
+
+The dependency decision and the lockfile bytes have different owners. Both halves are binding:
+
+- **Pin set — C0 only.** The module path, the `go` directive, and every **direct** `require` (path + version) form the A-36 pin set. No other card may add, drop, re-scope or bump an entry; changing the pin set is a change to §Key Dependencies + this doc first (change rule, §Git workflow intro).
+- **Tidy bookkeeping — any card.** Any card may run `go mod tidy` / `go mod download` and commit the result, to materialise lockfile entries for imports this plan **already sanctions** for that card. This is not optional and not a violation: a pinned-but-unimported module has no `go.sum` zip hash until some card imports it, so a stricter reading of the single-writer rule is **unsatisfiable for the first card that imports anything** (observed: C4 `f30a35b` +6 `go.mod`/+11 `go.sum`, C7 `22735db` +1 `go.sum`, C8 `401b4b3` +8/−1 `go.mod`/+29 `go.sum` — every one unavoidable tidy output for a pinned dependency, no pin changed). Removing an `// indirect` entry that no package imports any more is bookkeeping too (observed: `golang.org/x/oauth2` dropped by C8's tidy).
+- **Every card that touches either file must state that it changed no pin, with this evidence in its completion metadata** — `PIN CHANGED` must not appear:
+
+  ```sh
+  # Direct-require block (the C0 pin set) at C0's commit vs the card's tree.
+  C0=$(git log --format=%h --reverse --diff-filter=A feat/mvp -- go.mod | head -1)
+  pinset() { grep -v '// indirect' | awk '
+      /^require[ \t]*\(/ {b=1; next}
+      b && /^[ \t]*\)/   {b=0; next}
+      b {gsub(/^[ \t]+|[ \t]+$/,""); if (length($0)) print; next}
+      /^require[ \t]+/   {sub(/^require[ \t]+/,""); print; next}
+      /^(module|go)[ \t]/ {print}'; }
+  diff <(git show "$C0:go.mod" | pinset) <(pinset < go.mod) \
+    && echo "PIN SET UNCHANGED" || echo "PIN CHANGED -- C0-only, escalate"
+  ```
+
+  `git show <rev>:go.mod | pinset` works equally well for reviewing someone else's commit.
+- **Review aid (not a contract change):** the C0 root test `TestModuleContract` (`doc_test.go`) fails on a pin bump or a changed module path/`go` directive under command 7, so a pin change cannot pass a card gate silently. It cannot see an *added* direct require — the `pinset` diff above is the authoritative check.
+
+### O-2 — Planning artefacts are owned by their authoring card, not by an implementation component
+
+Notes written during the **planning pass** — `docs/PLAN.md` and the planning cards' `docs/notes/*.md` — are owned by the planning card that created them and are **frozen for implementation cards** (cite them, never edit them). They need no implementation owner, and a B4 reviewer must not read such a path as "unowned, therefore a violation". The rows below name each authoring card so the map stays complete without an inference, and the catch-all row covers the next board's notes.
+
+**Not everything under `docs/notes/` is a planning artefact**: `docs/notes/spike-github-api.md` is C1's **implementation** deliverable (REQ-55) and keeps its C1 row, and `docs/runbook.md` is C11's. The discriminator is *which kind of card authored the path*, not the directory. Contract edits (a `Code`, an env var, a route, a message string, **file ownership itself**) go to `docs/PLAN.md` through a planner card, never into a note.
+
+### O-3 — Delegate authorship: Phase 0 may create a later component's file when its own gate needs it
+
+Gate P0 cannot be green without a CI run (A-30), so **Phase 0 authors the `.forgejo/workflows/ci.yml` skeleton as C12's delegate**: one commit, minimal jobs (commands 2/4/7/5), created before C12's card exists. **C12 is and stays the owner of record** and the sole author of everything after the skeleton — job semantics, the gated E2E job, toolchain pins (observed: skeleton `eefc5c5`, then C12's own `77a26ef`). This is a **single-delegate hand-off, not a second writer**: at no commit could two cards edit the file.
+
+This rule is the **one place** the Phase-0/C12 question is answered; §Architecture C0/C12 and §Phase 0 now cross-reference O-3 instead of restating it. C0's "does NOT own `.forgejo/`" means *no CI semantics* — the P0 skeleton is the sole exception, granted by O-3. No other path has a delegate: if a future gate needs one, it is added here as O-3b, never by silent convention.
+
+### O-4 — Map completeness is a planning-card gate, not a reviewer's inference
+
+Before fan-out (and on any plan revision), the planner runs the coverage check: **every path the branch carries must be covered by a row or by O-1…O-3**; a miss is a plan defect fixed here, not a card violation. Catch-all rows and collision rules may describe a path, but a path the map reaches only by *inference* gets its own row (this is why `internal/web/requests_test.go` and `testutil_test.go` are now listed). Run from the repo root — it prints one `UNMAPPED` line per miss and exits non-zero; against the pre-O-4 map it returns exactly the five paths Gate B listed, and against this revision it returns none:
+
+```sh
+PLAN=docs/PLAN.md BASE=main BRANCH=feat/mvp
+T=$(mktemp -d)
+# rows = first table cell of each map row (keeping its `*` glob) + the **Frozen** line's paths
+awk '
+  /^## File Ownership Map/ {inmap=1; next}
+  /^## / {inmap=0}
+  inmap && /^\|/ {
+    split($0, cell, "|"); c=cell[2]
+    gsub(/[`\t ]/, "", c); gsub(/^-+$/, "", c)
+    sub(/\(unit\)$/, "", c)
+    if (c != "" && c != "File" && c !~ / /) print c
+  }
+  inmap && /^\*\*Frozen/ {
+    while (match($0, /`[^`]+`/)) { print substr($0, RSTART+1, RLENGTH-2); $0=substr($0, RSTART+RLENGTH) }
+  }' "$PLAN" | sed 's#/$##' | sort -u > "$T/rows"
+git diff --name-only "$BASE...$BRANCH" | sort -u > "$T/paths"
+: > "$T/unmapped"
+while IFS= read -r p; do
+  hit=0
+  while IFS= read -r r; do
+    [ -n "$r" ] || continue
+    case "$p" in $r) hit=1; break ;; esac   # unquoted $r => shell glob match
+  done < "$T/rows"
+  [ "$hit" -eq 1 ] || echo "$p" >> "$T/unmapped"
+done < "$T/paths"
+sed 's/^/UNMAPPED: /' "$T/unmapped"
+[ ! -s "$T/unmapped" ] && echo "MAP COMPLETE"
+```
+
+Hotspots (audit §5) are marked in the Notes column and are the paths most likely to produce a collision if a card is decomposed wrong; `docs/PLAN.md` itself is one of them (see the ingress phrasing hotspot, t_60525905).
+
 | File | Owner | Notes |
 |---|---|---|
-| `go.mod` | C0 | module `forgejo.tailf3731.ts.net/gigawhat/autopen`, `go 1.27`, versions per A-36 |
-| `go.sum` | C0 | lockfile |
+| `go.mod` | **C0 (pin set)** | module `forgejo.tailf3731.ts.net/gigawhat/autopen`, `go 1.27`, versions per A-36. **Direct requires: C0 only. `// indirect` + tidy churn: any card, rule O-1** |
+| `go.sum` | **C0 (pin set)** | lockfile. Hashes materialise per card as pinned modules are first imported — **any card may append, rule O-1** |
 | `.gitignore` | C0 | Go build artifacts, local binaries |
 | `.golangci.yml` | C0 | enables the AGENTS.md lint gate |
 | `Makefile` | C0 | optional convenience wrapper (A-48) |
@@ -970,6 +1045,8 @@ Single-writer rule: **each file has exactly one owning component; no other compo
 | `internal/web/parse_test.go` | C8 | URL parser tables (REQ-52) |
 | `internal/web/home_test.go` | C8 | unit |
 | `internal/web/oauth_test.go` | C8 | unit |
+| `internal/web/requests_test.go` | C8 | unit: the 10-step lifecycle per outcome code (REQ-32/52); explicit row (O-4) — was inference-only |
+| `internal/web/testutil_test.go` | C8 | unit harness: GitHub emulator + wiring/assert helpers for every C8 test (O-4 explicit) |
 | `internal/web/web_test.go` | **C13** | httptest full-flow integration, every code, security regression (REQ-53, A-32, A-51) |
 | `internal/web/fakes_test.go` | **C13** | TLS fake GitHub (REST+GraphQL+OAuth); consumes `test/fixtures/` read-only |
 | `Dockerfile` | C10 | A-29 |
@@ -980,14 +1057,19 @@ Single-writer rule: **each file has exactly one owning component; no other compo
 | `deploy/k8s/service.yaml` | C10 | ClusterIP 80→8080 |
 | `deploy/k8s/ingress.yaml` | C10 | TLS; Exact-path allowlist of the 5 public UI paths, no catch-all (A-47) |
 | `deploy/k8s/pdb.yaml` | C10 | `maxUnavailable: 1` (A-28) |
-| `.forgejo/workflows/ci.yml` | C12 | A-30 + gated E2E |
+| `.forgejo/workflows/ci.yml` | C12 | A-30 + gated E2E; **skeleton authored by Phase 0 as C12's delegate — rule O-3** |
 | `README.md` | C11 | replaces stub (REQ-50) |
 | `docs/runbook.md` | C11 | REQ-51 |
-| `docs/notes/architecture-and-contracts.md` | C11 | architecture note (planning reference after merge) |
+| `docs/notes/architecture-and-contracts.md` | planning (t_a138ea56) | **O-2 planning artefact** — the C11 row that used to claim this file was approximate: the note was authored by the architecture planning card and merged into §Architecture; C11 owns no edit of it |
 | `docs/notes/spike-github-api.md` | **C1** | REQ-55 findings |
+| `docs/notes/mvp-scope-audit.md` | planning (t_7d662bfd) | **O-2 planning artefact**; also on the frozen list — no card edits it |
+| `docs/notes/verification-and-gates.md` | planning (t_7de1cc12, `a830b2a`) | **O-2 planning artefact** — gates/commands/Coding Standards source, merged verbatim |
+| `docs/notes/board-manifest.md` | planning (t_d69e2106, `40da798`) | **O-2 planning artefact** — the 18-card board manifest |
+| `docs/notes/board-summary.md` | planning (t_73ba974f, `6b5429d`+`1e827a9`) | **O-2 planning artefact** — planning-pass review summary |
+| `docs/notes/*.md` (any other planning-pass note) | the planning card that authors it | **O-2 catch-all**: planning-pass artefacts need no implementation owner and are frozen for implementation cards; an implementation card's own note keeps a specific row (C1's spike note does) |
 | `test/fixtures/*.json` | **C1** | captured GitHub responses; read-only for C13 |
 | `e2e/e2e_test.go` | **C13** | gated E2E (REQ-54, A-31) |
-| `docs/PLAN.md` | planner (t_52c1b823) | this document — the authoritative plan; contract changes land here first (collision rules 1–2) |
+| `docs/PLAN.md` | planner (t_52c1b823; amendments t_d831c1dd, t_60525905, **t_9b247143**) | this document — the authoritative plan; contract changes land here first (collision rules 1–2, O-2, O-4) |
 
 **Frozen (no owner — any change is out of MVP scope):** `LICENSE`, `AGENTS.md` (the A-35 pointer fix is a later docs change), `docs/PRD.md`, `docs/notes/mvp-scope-audit.md`.
 
@@ -996,9 +1078,11 @@ Single-writer rule: **each file has exactly one owning component; no other compo
 **Collision guidance for parallel cards** (audit §5 hotspots, made concrete):
 1. The env-var list lives only in `internal/config/config.go` (C2). A card that "needs a new var" must change C2's contract in the plan first — never patch the file from another card.
 2. The `Code` enum lives only in `internal/policy/types.go` (C5); C6/C8/C13 consume it.
-3. `internal/web` files split cleanly: C8 owns everything in that directory **except** `web_test.go`/`fakes_test.go` (C13). The two never edit the same file.
+3. `internal/web` files split cleanly: C8 owns everything in that directory **except** `web_test.go`/`fakes_test.go` (C13). The two never edit the same file. *(t_9b247143: the catch-all stays as the backstop, but every C8 file now has its own row — including `requests_test.go` and `testutil_test.go` — because O-4 forbids owning a path by inference alone.)*
 4. `test/fixtures/` is written by C1 and read by C13 — C13 cards must not alter fixture content (a content change means the spike found something new → re-run C1's delta).
-5. `docs/` files: C11 owns README/runbook; C1 owns the spike note; the audit + PRD + architecture note + this plan are frozen for implementation cards.
+5. `docs/` files: C11 owns README/runbook; C1 owns the spike note; the audit + PRD + architecture note + this plan are frozen for implementation cards. *(Planning-phase notes are O-2 artefacts, owned by their authoring card.)*
+6. **`go.mod`/`go.sum` are shared-by-rule, not shared-by-agreement (O-1):** pin set = C0 only; tidy bookkeeping = any card, with the no-pin-changed evidence block attached to its handoff. A reviewer who sees `go.sum` grow is looking at bookkeeping, not a dependency decision — the `pinset` diff is what settles it.
+7. **`.forgejo/workflows/ci.yml` has one owner (C12) and one delegate author (Phase 0), per O-3** — no other component edits it, and Phase 0 writes nothing but the P0 skeleton.
 
 ## Ordered Implementation Phases
 
@@ -1022,7 +1106,7 @@ P0 scaffold+CI ─┬─► P1 spike ──────────────�
 ### Phase 0 — Scaffold + CI skeleton
 
 - **Owning profile:** `platform-engineer` — **Components:** C0 (+ C12 skeleton)
-- **Target files:** `go.mod`, `go.sum`, `.gitignore`, `.golangci.yml`, `Makefile` (optional, A-48), `doc.go`, `doc_test.go` (D1, ratified), `.forgejo/workflows/ci.yml`
+- **Target files:** `go.mod`, `go.sum`, `.gitignore`, `.golangci.yml`, `Makefile` (optional, A-48), `doc.go`, `doc_test.go` (D1, ratified), `.forgejo/workflows/ci.yml` — the last one **as C12's delegate under ownership rule O-3** (Phase 0 writes only the P0 skeleton; C12 owns the file and every later change)
 - **Entry dependencies:** None — first phase. Entry artifact is this plan on `feat/mvp`.
 - **Requirements:** REQ-21, REQ-23 (module + layout foundation); makes commands 1–7 and 12 runnable for every later phase.
 - **Parallelism:** Nothing may precede it; after it, Phases 1, 2 and 6 start immediately.
@@ -1037,7 +1121,8 @@ P0 scaffold+CI ─┬─► P1 spike ──────────────�
 - [ ] Command 3 `gofmt -l .` prints nothing.
 - [ ] Command 5 `golangci-lint run` exits 0 (`.golangci.yml` present).
 - [ ] `go.mod` declares module `forgejo.tailf3731.ts.net/gigawhat/autopen`, `go 1.27`, and pins `google/go-github`, `shurcooL/githubv4`, `golang.org/x/time`, `prometheus/client_golang` (A-36). The pinned `x/time` release **exposes `rate.Limiter.Tokens()`** for the non-consuming check, or the scaffold card records the delta (A-38 constraint) — no silent library swap.
-- [ ] `.forgejo/workflows/ci.yml` exists and a CI run on push is **green**; **runner availability verified** (A-30).
+- [ ] `.forgejo/workflows/ci.yml` exists and a CI run on push is **green**; **runner availability verified** (A-30). *(This commit is delegate authorship of a C12-owned file — rule O-3; the card may not add more than the P0 skeleton.)*
+- [ ] **Map completeness (rule O-4):** every path this phase creates is covered by a File Ownership Map row or an O-1…O-3 rule — planning artefacts included. Run the check in O-4 before declaring P0 green; the planner closes any miss in the plan, in a separate `docs:` commit, rather than passing a card for a path the plan never listed.
 - **FAIL if** any of the above is not met. P0 is a hard prerequisite — no later phase starts on a red P0.
 
 ### Phase 1 — GitHub API spike
@@ -1115,7 +1200,7 @@ P0 scaffold+CI ─┬─► P1 spike ──────────────�
 **Exit verification (gate P4, verbatim from `docs/notes/verification-and-gates.md` §2):**
 
 **P4 — Web / orchestrator: `internal/web` (C8).** *Depends P2 + P3. Unblocks P5, P7.* (Critical path.)
-- [ ] Command 2 exits 0 and command 7 restricted exits 0: `go test -race ./internal/web/` (unit: `parse_test.go` REQ-52 tables, `home_test.go`, `oauth_test.go`).
+- [ ] Command 2 exits 0 and command 7 restricted exits 0: `go test -race ./internal/web/` (unit: `parse_test.go` REQ-52 tables, `home_test.go`, `oauth_test.go`, `requests_test.go`, on the `testutil_test.go` harness).
 - [ ] Route table matches the HTTP table **exactly** (GET `/`, GET `/login/callback`, POST `/requests`, POST `/logout`, GET `/healthz`, GET `/readyz`, GET `/metrics`, GET `/static/style.css`).
 - [ ] Middleware order is the pinned chain: request-id → security headers → metrics (architecture).
 - [ ] `POST /requests` follows the **10-step lifecycle table** (REQ-32) with the 25 s per-request deadline (A-18) and emits **exactly one audit event** on every terminal path **except** the three no-audit cases (no-session 302, CSRF 403, `/login/callback` pages) (A-11/REQ-19).
@@ -1281,7 +1366,7 @@ The repo is **pre-scaffold**: no `go.mod`, no source, no tests, no CI (audit §4
 
 | # | Purpose | Exact command | Runnable today? | Setup task that makes it runnable | Notes |
 |---|---|---|---|---|---|
-| 1 | Install dependencies | `go mod download` | **NO** | **C0** (creates `go.mod`/`go.sum`) | After C0. `go mod tidy` is a dev convenience, **not** a gate. |
+| 1 | Install dependencies | `go mod download` | **NO** | **C0** (creates `go.mod`/`go.sum`) | After C0. `go mod tidy` is a dev convenience, **not** a gate — but its output in `go.mod`/`go.sum` is sanctioned **bookkeeping** for any card, distinct from a pin change, which stays C0-only (File Ownership Map rule O-1). |
 | 2 | Build | `go build ./...` | **NO** | **C0** | Fails today: `pattern ./...: directory prefix . does not contain main module`. Green once C0 lands. |
 | 3 | Format check | `gofmt -l .` | **YES** (exit 0, no `.go` files yet) | — (tool present) | Must print **nothing** (no unformatted files). Part of the lint gate. |
 | 4 | Static vet | `go vet ./...` | **NO** (needs module) | **C0** | Toolchain subcommand (present); requires a main module. Runs in CI (C12). |
@@ -1365,7 +1450,7 @@ Three independent end-of-board gates. **Each item is binary (pass/fail)**; a gat
 | B1 | Every commit is a **Conventional Commit** `<type>: <imperative summary>`, type ∈ `feat, fix, docs, refactor, test, chore, ci`, summary ≤ 72 chars | `git log` for the branch |
 | B2 | **License header** on every new/changed `.go` file: `// Copyright 2026 The autopen Authors` + `// SPDX-License-Identifier: Apache-2.0` (A-34) | the diff |
 | B3 | `internal/policy` imports **stdlib only** (pure, no I/O) — AGENTS.md invariant | the diff / import graph |
-| B4 | **Single-writer file ownership respected** — no card modified a file owned by another component (architecture File Ownership Map; hotspots `internal/config` + `internal/policy/types.go`) | the diff, cross-checked to the map |
+| B4 | **Single-writer file ownership respected** — no card modified a file owned by another component, **judged against the File Ownership Map together with rules O-1…O-4** (hotspots `internal/config` + `internal/policy/types.go`). Not a violation: `go.mod`/`go.sum` tidy bookkeeping whose **pin-set diff is unchanged** (O-1), the Phase-0 CI skeleton authored as C12's delegate (O-3), and planning artefacts owned by their authoring planning card (O-2). **A card touching `go.mod`/`go.sum` without O-1 evidence is a B4 fail on the evidence, not on the touch.** | the diff, cross-checked to the map **and O-1…O-4**; the card's `pinset` evidence block for any `go.mod`/`go.sum` edit |
 | B5 | **Dependency rule** held: `policy`/`session`/`config` stdlib-only; `githubapp` imports `config` + the two GitHub libs; `audit` imports `policy`; `ratelimit` imports `x/time/rate` only; `web` is the sole broad fan-out; **no import cycles** | import graph |
 | B6 | **Scope guard**: no OOS-1..OOS-25 item implemented (no DB, no alerting, no `/history`, no merge, no webhook, no Helm, etc.) | the diff vs the Scope Guard table |
 | B7 | Commands 2, 4, 5, 7 all green for the branch (no failing tests / lint / broken build) | CI run log |
@@ -1425,7 +1510,7 @@ The block below is **copy-paste ready** for every coding task card's acceptance 
 > 3. **License header** on every new or changed `.go` file: `// Copyright 2026 The autopen Authors` followed by `// SPDX-License-Identifier: Apache-2.0` (A-34).
 > 4. **Conventional Commits**: `<type>: <imperative summary>` with type ∈ `feat, fix, docs, refactor, test, chore, ci`; summary ≤ 72 characters; body only for non-obvious changes (AGENTS.md).
 > 5. **`internal/policy` stays a pure function** — stdlib-only imports, no I/O. It is the table-tested core (REQ-24, AGENTS.md invariant).
-> 6. **Single-writer ownership**: modify only the files your card owns (architecture File Ownership Map). To add an env var, change `internal/config`'s contract in the plan first; to add a `Code`, change `internal/policy/types.go` — never patch another component's file.
+> 6. **Single-writer ownership**: modify only the files your card owns (architecture File Ownership Map **as read with its rules O-1…O-4**). To add an env var, change `internal/config`'s contract in the plan first; to add a `Code`, change `internal/policy/types.go` — never patch another component's file. Two sanctioned cases are **not** violations: `go mod tidy`/`go mod download` bookkeeping in `go.mod`/`go.sum` for your own sanctioned imports, provided you attach O-1's **no-pin-changed** evidence block and it prints `PIN SET UNCHANGED` (O-1); and, on the scaffold card only, the C12-owned CI skeleton (O-3). Planning artefacts (`docs/PLAN.md`, `docs/notes/*.md`) stay frozen for you (O-2).
 > 7. **Dependency rule**: respect the pinned import fan-out (architecture). No import cycles; no package imports another's test files; no test file defines production behavior.
 > 8. **No scope creep**: do not implement any OOS-1..OOS-25 item; a new dependency beyond the architecture Key-Dependencies table is a docs change first.
 >
@@ -1525,3 +1610,5 @@ Then open **the single pull request** `feat/mvp` → `main` on Forgejo (`gigawha
 - `.../AGENTS.md` (f4ab809) — module path, package layout, build/test/lint commands, Conventional Commits, license-header rule; the basis of §Coding Standards and the command set.
 - `git log` on `feat/mvp` at 2026-12-10 (`00844c8` → `1918d60` → `a830b2a` → this commit) — branch state the §Git & Single-PR Workflow section codifies; profile list from `hermes profile list` (backend, frontend, platform-engineer, qa, reviewer, security all exist) grounding the phase owners.
 - Planner-authored in this pass: §Ordered Implementation Phases metadata (owners, entry deps, parallelism, rollback), Phase F definition, critical-path + parallelism notes, requirement→phase coverage table, §Git & Single-PR Workflow, and the dispositions above.
+- `/Users/jkeife/.hermes/kanban/boards/autopen/workspaces/t_9f7d5e1b/02-analysis/02-boundary-dependency-review.md` (Gate B, t_9f7d5e1b, reviewed `feat/mvp` 77a26ef→32b8665) — Notes A–D: the commit-by-commit B4 ownership cross-check, the `go.mod`/`go.sum` bookkeeping analysis (pin set byte-identical C0→tip) and the unlisted planning-artefact paths. Source of rules **O-1** (pin set vs tidy bookkeeping), **O-2** (planning artefacts), **O-3** (delegate authorship of the CI skeleton), **O-4** (map completeness gate) added to §File Ownership Map by task t_9b247143.
+- Empirical basis for O-1's evidence command (t_9b247143, `feat/mvp` at `32b8665`): the `pinset` diff returns **unchanged** at C0, `22735db` (C7), `f30a35b` (C4), `401b4b3` (C8) and the tip, and **flags** a version bump, an added direct require (block or single-line form), a dropped pin, a changed `go` directive and a changed module path; `go.sum` gained 41 lines with **0 deletions** across the whole branch.
