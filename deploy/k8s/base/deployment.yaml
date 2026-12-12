@@ -2,32 +2,21 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: autopen
-  labels:
-    app: autopen
 spec:
-  # REQ-1 / OOS-13: the rate limiter is in-memory, so a single replica keeps
-  # cooldown guarantees exact. Do NOT scale past 1 without the v1.1
-  # shared-store limiter (PRD v1.1 roadmap) — N replicas dilute the in-memory
-  # window ~N×.
+  # The in-memory rate limiter is exact only at 1 replica (REQ-1, OOS-13).
   replicas: 1
   selector:
     matchLabels:
       app: autopen
-  strategy:
-    type: RollingUpdate
-    rollingUpdate:
-      maxSurge: 1
-      maxUnavailable: 0
   template:
     metadata:
       labels:
         app: autopen
     spec:
-      serviceAccountName: autopen
-      # The app makes no k8s API calls; do not hand it a service-account token.
-      automountServiceAccountToken: false
       # 30 s grace covers the 25 s in-app shutdown timeout plus margin (A-27).
       terminationGracePeriodSeconds: 30
+      # The app makes no k8s API calls; do not hand it a service-account token.
+      automountServiceAccountToken: false
       securityContext:
         runAsNonRoot: true
         runAsUser: 65532
@@ -36,11 +25,12 @@ spec:
           type: RuntimeDefault
       containers:
         - name: autopen
-          # Resolved by the images: transformer in kustomization.yaml
-          # (ghcr.io/gigawhat/autopen:<tag>); overlays pin sha-<shortsha>.
-          image: ghcr.io/gigawhat/autopen
-          # No image publishing gate in this base; a pull must not be required
-          # for local/kind clusters that load the image (OOS-22).
+          image: __REGISTRY__/__IMAGE__
+          # Published to ghcr.io/gigawhat/autopen by
+          # .forgejo/workflows/container-image.yml (push to main); the base keeps
+          # the untagged token — the prod overlay resolves name + tag (D9′).
+          # Local/kind clusters get the image via `kind load`, so a pull must
+          # not be required.
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -49,29 +39,16 @@ spec:
           envFrom:
             - configMapRef:
                 name: autopen
-            # Documented reference: the Secret `autopen` is created out-of-band
-            # (never committed — REQ-41). See ../README.md §Secrets.
             - secretRef:
                 name: autopen
           livenessProbe:
             httpGet:
               path: /healthz
               port: http
-            initialDelaySeconds: 5
-            periodSeconds: 10
           readinessProbe:
             httpGet:
               path: /readyz
               port: http
-            initialDelaySeconds: 3
-            periodSeconds: 5
-          startupProbe:
-            httpGet:
-              path: /healthz
-              port: http
-            # Generous startup window before liveness is allowed to kill the pod.
-            failureThreshold: 30
-            periodSeconds: 2
           resources:
             requests:
               cpu: 50m

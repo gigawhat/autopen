@@ -1,4 +1,0 @@
-# Optional component: PodDisruptionBudget. Overlays opt in via:
-#   resources: [../../components/pdb]
-resources:
-  - pdb.yaml

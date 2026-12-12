@@ -1,30 +1,24 @@
-# Optional Ingress — enabled by overlays that publish a public hostname.
-#
-# Public-path allowlist (A-47, pinned): routes ONLY the five public UI paths,
-# each pathType Exact. No catch-all, no defaultBackend. The ops paths
-# (/metrics, /healthz, /readyz) have NO rule, so the ingress answers 404 at the
-# edge and they stay reachable in-cluster only (A-23). A new public route needs
-# its own Exact rule or it 404s at the edge (fails loud, never a silent leak).
-#
-# host / ingressClassName / TLS issuer are concrete DEFAULTS here; each overlay
-# overrides them for its environment (overlays/<env>/patches/ingress.yaml).
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: autopen
-  labels:
-    app: autopen
   annotations:
-    cert-manager.io/cluster-issuer: letsencrypt-prod
+    cert-manager.io/cluster-issuer: __TLS_ISSUER__
 spec:
-  ingressClassName: ingress-nginx
+  ingressClassName: __INGRESS_CLASS__
   tls:
     - hosts:
-        - autopen.example.com
+        - __HOSTNAME__
       secretName: autopen-tls
   rules:
-    - host: autopen.example.com
+    - host: __HOSTNAME__
       http:
+        # Explicit allowlist of the public UI paths — no / (Prefix)
+        # catch-all: a Prefix / rule matches every path and leaked the ops
+        # paths publicly (Gate C C12 FAIL on the original single / rule).
+        # The ops paths (/metrics, /healthz, /readyz) have no rule here, so
+        # the ingress answers 404 at the edge and they stay reachable
+        # in-cluster only (A-23).
         paths:
           - path: /
             pathType: Exact
