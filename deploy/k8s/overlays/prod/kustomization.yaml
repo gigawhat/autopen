@@ -1,31 +1,20 @@
-# autopen — production environment (rendering entrypoint).
-#
-#   kubectl apply -k deploy/k8s/overlays/prod
-#
-# Pins the environment-specific values: namespace, image tag, the two required
-# GitHub App config vars, and the GHCR pull secret. The Ingress uses the
-# component defaults (autopen.example.com / letsencrypt-prod) — no ingress
-# patch. See ../../README.md for the full deploy / pin / secret / rollback how-to.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
 resources:
   - ../../base
-  # Optional add-ons this environment enables (component directories):
-  - ../../components/pdb
-  - ../../components/ingress
-  # HPA (../../components/hpa) is deliberately NOT enabled: OOS-13.
-
-namespace: autopen-prod
-
-# Production pins an IMMUTABLE image tag. The base tracks `latest`; here set
-# newTag to the release's sha-<shortsha> before applying (../../README.md §Pinning
-# an image). `sha-0000000` is a sentinel — replace it with the real build tag.
-images:
-  - name: ghcr.io/gigawhat/autopen
-    newTag: sha-0000000
-
+# One environment exists (§2). Today a token (out-of-band substituted per runbook
+# §3.1); a real namespace goes here when known — single edit point, base untouched.
+namespace: __NAMESPACE__
 patches:
-  # Adds the two required, no-default config vars (GITHUB_APP_ID,
-  # GITHUB_CLIENT_ID) to the autopen ConfigMap. SENTINELS — replace with the
-  # production GitHub App's real identifiers before deploying.
-  - path: patches/config.yaml
-  # Attach the GHCR pull secret for the private registry (created out-of-band).
-  - path: patches/image-pull-secret.yaml
+  - path: patches/namespace.yaml   # strategic-merge: self-identifies via kind+name
+  - path: patches/ingress.json     # JSON 6902 requires an explicit target (D8/R2)
+    target:
+      kind: Ingress
+      name: autopen
+# Canonical image name + per-release pin enter HERE, never in the base (ruling
+# t_a806808d D9′; verified against the frozen C14 scripts). newTag is substituted
+# out-of-band with the release's sha-<shortsha> like every other token (D6/D12).
+images:
+  - name: __REGISTRY__/__IMAGE__
+    newName: ghcr.io/gigawhat/autopen
+    newTag: __IMAGETAG__

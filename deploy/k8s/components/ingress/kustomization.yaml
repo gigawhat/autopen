@@ -1,5 +1,0 @@
-# Optional component: Ingress. Overlays with a public hostname opt in via:
-#   resources: [../../components/ingress]
-# and override host/issuer in their patch (the five-path allowlist is shared).
-resources:
-  - ingress.yaml

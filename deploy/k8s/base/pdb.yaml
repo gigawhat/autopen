@@ -1,0 +1,10 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: autopen
+spec:
+  # 1 replica: minAvailable: 1 would block node drains forever (A-28).
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: autopen

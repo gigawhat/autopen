@@ -1,15 +1,11 @@
-# Non-secret configuration (8 of the 13-var C2 contract) — all of these have
-# defaults, so the base renders with only concrete values. The two REQUIRED,
-# no-default vars (GITHUB_APP_ID, GITHUB_CLIENT_ID) are added per environment
-# in overlays/<env>/patches/config.yaml; the three secrets live in the out-of-band
-# Secret `autopen` (never committed — REQ-41). See ../../README.md §Configuration.
 apiVersion: v1
 kind: ConfigMap
 metadata:
   name: autopen
-  labels:
-    app: autopen
 data:
+  # Required, no default (C2 contract) — set per GitHub App / environment.
+  GITHUB_APP_ID: "__GITHUB_APP_ID__"
+  GITHUB_CLIENT_ID: "__GITHUB_CLIENT_ID__"
   GITHUB_API_BASE: "https://api.github.com"
   REQUIRE_AUTHOR: "false"
   PERMISSION_AFFILIATION: "direct"
