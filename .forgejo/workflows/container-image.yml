@@ -135,48 +135,68 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      # TEMPORARY (C12 t_38eed5e3): runner diagnostics — removed once the
-      # dry-run validates. Captures the job container's tool/daemon/network
-      # state as an artifact, because run logs are not readable by
-      # non-admin tokens.
-      - name: "Diagnostics (temporary — capture runner state)"
+      # TEMPORARY (C12 t_38eed5e3): pipeline probe — the env diagnostics
+      # (run 121) proved the runner healthy: docker client 29.10.1, daemon
+      # reachable via /var/run/docker.sock (root:986), buildx 0.39.1 default
+      # driver, jq 1.6, github reachable, host arch x86_64 (hostname runner-1).
+      # The runs still fail in ~52 s — so this probe times each suspect
+      # operation (base pulls, tool downloads, the build itself) into a
+      # journal uploaded as an artifact. Removed once the dry run validates.
+      - name: "Pipeline probe (temporary — time each suspect)"
         continue-on-error: true
         run: |
-          {
-            echo "=== diagnostics $(date -u +%FT%TZ) host=$(hostname) arch=$(uname -m) ==="
-            for t in docker git curl jq tar sha256sum base64 head tr date printf openssl; do
-              echo "tool $t = $(command -v "$t" 2>/dev/null || echo MISSING)"
-            done
-            echo "env docker host var: ${!DOCKER*}"
-            echo "--- docker version (client+server):"
-            docker version 2>&1 | head -25 || true
-            echo "--- docker info (head):"
-            docker info 2>&1 | head -35 || true
-            echo "--- docker buildx version:"
-            docker buildx version 2>&1 || true
-            echo "--- docker buildx ls:"
-            docker buildx ls 2>&1 | head -10 || true
-            echo "--- jq version:"
-            jq --version 2>&1 || true
-            echo "--- /proc/1/cgroup:"
-            cat /proc/1/cgroup 2>/dev/null || true
-            echo "--- /var/run/docker.sock:"
-            ls -la /var/run/docker.sock 2>&1 || true
-            echo "--- github release reachability: $(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 https://github.com 2>&1 || echo fail)"
-            echo "--- ghcr.io v2 reachability: $(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 https://ghcr.io/v2/ 2>&1 || echo fail)"
-            echo "--- go version: $(go version 2>&1 || echo absent)"
-            echo "--- git version: $(git --version 2>&1 || echo absent)"
-            echo "=== end ==="
-          } > "$GITHUB_WORKSPACE/runner-diagnostics.txt" 2>&1 || true
-          cat "$GITHUB_WORKSPACE/runner-diagnostics.txt" 2>/dev/null || true
+          J="$GITHUB_WORKSPACE/run-journal.txt"
+          j() { echo "$(date -u +%FT%TZ) $*" >> "$J"; }
+          j "=== pipeline probe start (host=$(hostname) arch=$(uname -m)) ==="
+          t0=$(date +%s)
+          if docker pull "golang:1.27@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb" >/tmp/p1.log 2>&1; then
+            j "golang base pull OK $(($(date +%s)-t0))s"
+          else
+            j "golang base pull FAIL $(($(date +%s)-t0))s: $(tail -2 /tmp/p1.log | tr '\n' ' ')"
+          fi
+          t0=$(date +%s)
+          if docker pull "gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab" >/tmp/p2.log 2>&1; then
+            j "distroless base pull OK $(($(date +%s)-t0))s"
+          else
+            j "distroless base pull FAIL $(($(date +%s)-t0))s: $(tail -2 /tmp/p2.log | tr '\n' ' ')"
+          fi
+          t0=$(date +%s)
+          if curl -fsSL --max-time 120 -o /tmp/syft.tgz "https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_amd64.tar.gz" >/tmp/p3.log 2>&1; then
+            j "syft download OK $(($(date +%s)-t0))s $(stat -c%s /tmp/syft.tgz 2>/dev/null) bytes"
+          else
+            j "syft download FAIL $(($(date +%s)-t0))s: $(tail -2 /tmp/p3.log | tr '\n' ' ')"
+          fi
+          t0=$(date +%s)
+          if curl -fsSL --max-time 180 -o /tmp/trivy.tgz "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz" >/tmp/p4.log 2>&1; then
+            j "trivy download OK $(($(date +%s)-t0))s $(stat -c%s /tmp/trivy.tgz 2>/dev/null) bytes"
+          else
+            j "trivy download FAIL $(($(date +%s)-t0))s: $(tail -2 /tmp/p4.log | tr '\n' ' ')"
+          fi
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 15 "https://proxy.golang.org/github.com/google/go-github/@v/list" 2>/dev/null || echo fail)
+          j "proxy.golang.org reachable: $code"
+          t0=$(date +%s)
+          if docker buildx build --platform linux/amd64 --file ./Dockerfile --build-arg VERSION=0.1.0 --build-arg GIT_SHA=probe --build-arg BUILD_DATE="$(date -u +%Y-%m-%dT%H:%M:%SZ)" --load --tag autopen:probe . >/tmp/p5.log 2>&1; then
+            j "buildx build --load OK $(($(date +%s)-t0))s"
+          else
+            j "buildx build --load FAIL $(($(date +%s)-t0))s: $(tail -6 /tmp/p5.log | tr '\n' ' ')"
+          fi
+          if docker image inspect --format 'probe image: {{.Id}} size={{.Size}}' autopen:probe >> "$J" 2>/dev/null; then
+            :
+          else
+            j "probe image not present"
+          fi
+          j "=== pipeline probe end ==="
+          cat "$J"
 
-      - name: "Upload diagnostics (temporary)"
+      - name: "Upload journal (temporary)"
         if: always()
         continue-on-error: true
         uses: forgejo/upload-artifact@v4
         with:
-          name: runner-diagnostics
-          path: runner-diagnostics.txt
+          name: run-journal
+          path: |
+            run-journal.txt
+            runner-diagnostics.txt
           if-no-files-found: ignore
 
       - name: Preflight (docker client + daemon + jq)
