@@ -449,3 +449,17 @@ two C11/planner items from §5 are now live on this branch: the runbook §3.1
 registry/image table row and the §3.3 OOS-22 sentence go stale with the canonical
 image + publish workflow, and `deploy/README.md`'s staging claim needs the planner's
 scope ruling.
+
+**Resolution (planner ruling `t_a806808d`, 2026-12-11): Option A′** — conform the C10
+tree, with one planner amendment at the image representation (B rejected). The literal
+§3/D9 tree fails both frozen gates (C14 `no-latest-image` blocking; parity against the
+token-faithful baseline at the image line), so the base image stays the **untagged**
+`__REGISTRY__/__IMAGE__` token (D9′) and the canonical name + `newTag: __IMAGETAG__`
+enter in the overlay `images:` transformer. The conform landed on `feat/container-image`
+(`t_3aa29a0f`, `dfbc7b4`, tip `005ec56`) and was merged into this branch; all five
+divergences above are resolved by it. This card then completed the migration: deleted
+the seven flat `deploy/k8s/*.yaml` (§3.4) in the same commit as this line, and applied
+the ruling's one-off C11 grant to `docs/runbook.md` (the §3.1 registry/image table row,
+the §3.3 OOS-22 sentence, and the O-3b path/command references the deletion makes
+stale). The `deploy/README.md` "kept flat files" wording (its §7 + tree diagram) is C10
+content this branch must not edit — flagged for a follow-up.
