@@ -1,0 +1,58 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: autopen
+  namespace: __NAMESPACE__
+  annotations:
+    cert-manager.io/cluster-issuer: __TLS_ISSUER__
+spec:
+  ingressClassName: __INGRESS_CLASS__
+  tls:
+    - hosts:
+        - __HOSTNAME__
+      secretName: autopen-tls
+  rules:
+    - host: __HOSTNAME__
+      http:
+        # Explicit allowlist of the public UI paths — no / (Prefix)
+        # catch-all: a Prefix / rule matches every path and leaked the ops
+        # paths publicly (Gate C C12 FAIL on the original single / rule).
+        # The ops paths (/metrics, /healthz, /readyz) have no rule here, so
+        # the ingress answers 404 at the edge and they stay reachable
+        # in-cluster only (A-23).
+        paths:
+          - path: /
+            pathType: Exact
+            backend:
+              service:
+                name: autopen
+                port:
+                  number: 80
+          - path: /login/callback
+            pathType: Exact
+            backend:
+              service:
+                name: autopen
+                port:
+                  number: 80
+          - path: /requests
+            pathType: Exact
+            backend:
+              service:
+                name: autopen
+                port:
+                  number: 80
+          - path: /logout
+            pathType: Exact
+            backend:
+              service:
+                name: autopen
+                port:
+                  number: 80
+          - path: /static/style.css
+            pathType: Exact
+            backend:
+              service:
+                name: autopen
+                port:
+                  number: 80

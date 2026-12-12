@@ -1,0 +1,51 @@
+{
+  "fixture": "branch-protection",
+  "captured_at": "2026-12-11T16:11:51Z (MST capture 2026-12-11 09:11 MST)",
+  "captured_by": "C1 spike t_1ca626ae, run 2026-12-11 (real github.com)",
+  "auth": "user-token",
+  "request": {
+    "method": "GET",
+    "url": "https://api.github.com/repos/gigawhat/zz-autopen-spike-20261211-0637/branches/main/protection"
+  },
+  "status": 200,
+  "body": {
+    "url": "https://api.github.com/repos/gigawhat/zz-autopen-spike-20261211-0637/branches/main/protection",
+    "required_pull_request_reviews": {
+      "url": "https://api.github.com/repos/gigawhat/zz-autopen-spike-20261211-0637/branches/main/protection/required_pull_request_reviews",
+      "dismiss_stale_reviews": false,
+      "require_code_owner_reviews": false,
+      "require_last_push_approval": false,
+      "required_approving_review_count": 1
+    },
+    "required_signatures": {
+      "url": "https://api.github.com/repos/gigawhat/zz-autopen-spike-20261211-0637/branches/main/protection/required_signatures",
+      "enabled": false
+    },
+    "enforce_admins": {
+      "url": "https://api.github.com/repos/gigawhat/zz-autopen-spike-20261211-0637/branches/main/protection/enforce_admins",
+      "enabled": false
+    },
+    "required_linear_history": {
+      "enabled": false
+    },
+    "allow_force_pushes": {
+      "enabled": false
+    },
+    "allow_deletions": {
+      "enabled": false
+    },
+    "block_creations": {
+      "enabled": false
+    },
+    "required_conversation_resolution": {
+      "enabled": false
+    },
+    "lock_branch": {
+      "enabled": false
+    },
+    "allow_fork_syncing": {
+      "enabled": false
+    }
+  },
+  "note": "classic protection: 1 required approval (free plan = public repos only)"
+}

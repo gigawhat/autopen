@@ -1,0 +1,16 @@
+{{template "base" .}}
+{{define "title"}}{{.Heading}} — autopen{{end}}
+{{define "content"}}
+<h1>{{.Heading}}</h1>
+<p class="message">{{.Message}}</p>
+<dl class="facts">
+<div><dt>Code</dt><dd class="mono">{{.Code}}</dd></div>
+<div><dt>Request ID</dt><dd class="mono">{{.RequestID}}</dd></div>
+{{if .PRURL}}<div><dt>Pull request</dt><dd><a href="{{.PRURL}}">PR #{{.PRNumber}}</a></dd></div>{{end}}
+{{if .RetryAfter}}<div><dt>Retry after</dt><dd>{{.RetryAfter}} s</dd></div>{{end}}
+</dl>
+<form method="post" action="/logout">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<button type="submit" class="secondary">Log out</button>
+</form>
+{{end}}

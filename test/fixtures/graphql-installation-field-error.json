@@ -1,0 +1,38 @@
+{
+  "fixture": "graphql-installation-field-error",
+  "captured_at": "2026-12-11T16:31:17Z (MST capture 2026-12-11 09:03-09:35)",
+  "captured_by": "C1 spike t_1ca626ae, run 2026-12-11 (real github.com)",
+  "auth": "user-token",
+  "request": {
+    "method": "POST",
+    "url": "https://api.github.com/graphql",
+    "body": {
+      "query": "{ repository(owner:\"gigawhat\", name:\"zz-autopen-spike-20261211-0637\") { name installation { id } } }"
+    }
+  },
+  "status": 200,
+  "body": {
+    "errors": [
+      {
+        "path": [
+          "query",
+          "repository",
+          "installation"
+        ],
+        "extensions": {
+          "code": "undefinedField",
+          "typeName": "Repository",
+          "fieldName": "installation"
+        },
+        "locations": [
+          {
+            "line": 1,
+            "column": 78
+          }
+        ],
+        "message": "Field 'installation' doesn't exist on type 'Repository'"
+      }
+    ]
+  },
+  "note": "Repository exposes no 'installation' field (undefinedField). App JWT gets a flat 401 from the GraphQL endpoint for ANY query \u2014 JWTs cannot use the GraphQL API; C4 must use the REST fallback"
+}

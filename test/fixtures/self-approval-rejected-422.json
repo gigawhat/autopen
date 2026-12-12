@@ -1,0 +1,24 @@
+{
+  "fixture": "self-approval-rejected-422",
+  "captured_at": "2026-12-11T16:31:17Z (MST capture 2026-12-11 09:03-09:35)",
+  "captured_by": "C1 spike t_1ca626ae, run 2026-12-11 (real github.com)",
+  "auth": "user-token",
+  "request": {
+    "method": "POST",
+    "url": "https://api.github.com/repos/gigawhat/zz-autopen-spike-20261211-0637/pulls/5/reviews",
+    "body": {
+      "event": "APPROVE",
+      "body": "spike A-2 control: author self-approval"
+    }
+  },
+  "status": 422,
+  "body": {
+    "message": "Unprocessable Entity",
+    "errors": [
+      "Review Can not approve your own pull request"
+    ],
+    "documentation_url": "https://docs.github.com/rest/pulls/reviews#create-a-review-for-a-pull-request",
+    "status": "422"
+  },
+  "note": "GitHub rejects PR-author self-approval (422) \u2014 the App bot is a distinct reviewer, yet its approval is still not counted under contents:read registration (see spike note A-2)"
+}

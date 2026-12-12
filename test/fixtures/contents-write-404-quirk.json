@@ -1,0 +1,22 @@
+{
+  "fixture": "contents-write-404-quirk",
+  "captured_at": "2026-12-11T16:31:17Z (MST capture 2026-12-11 09:03-09:35)",
+  "captured_by": "C1 spike t_1ca626ae, run 2026-12-11 (real github.com)",
+  "auth": "user-token",
+  "request": {
+    "method": "POST",
+    "url": "https://api.github.com/repos/gigawhat/zz-autopen-spike-20261211-0637/contents/zz-spike-probe.txt",
+    "body": {
+      "message": "spike probe (deleted after)",
+      "content": "cHJvYmU=",
+      "branch": "main"
+    }
+  },
+  "status": 404,
+  "body": {
+    "message": "Not Found",
+    "documentation_url": "https://docs.github.com/rest",
+    "status": "404"
+  },
+  "note": "file-create 404 for the repo owner's own full-scope token on a healthy repo (git-data API works; gh CLI reproduces) \u2014 platform anomaly on this account, informational for C13 fakes"
+}

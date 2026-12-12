@@ -1,0 +1,38 @@
+{
+  "fixture": "collaborator-graphql",
+  "captured_at": "2026-12-11T16:10:28Z (MST capture 2026-12-11 09:10 MST)",
+  "captured_by": "C1 spike t_1ca626ae, run 2026-12-11 (real github.com)",
+  "auth": "installation-token",
+  "request": {
+    "method": "POST",
+    "url": "https://api.github.com/graphql",
+    "body": {
+      "query": "query($owner:String!,$name:String!,$login:String!){ repository(owner:$owner,name:$name){ collaborators(affiliation:DIRECT, login:$login, first:10){ totalCount edges{ node{ login databaseId } permission } } } }",
+      "variables": {
+        "owner": "gigawhat",
+        "name": "zz-autopen-spike-20261211-0637",
+        "login": "gigawhat"
+      }
+    }
+  },
+  "status": 200,
+  "body": {
+    "data": {
+      "repository": {
+        "collaborators": {
+          "totalCount": 1,
+          "edges": [
+            {
+              "node": {
+                "login": "gigawhat",
+                "databaseId": 1088644
+              },
+              "permission": "ADMIN"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "note": "login-filtered shape confirmed (A-4); permission field on edges.node"
+}

@@ -1,0 +1,7 @@
+{{template "base" .}}
+{{define "title"}}{{.Heading}} — autopen{{end}}
+{{define "content"}}
+<h1>{{.Heading}}</h1>
+<p class="message">{{.Message}}</p>
+<p><a href="/">Sign in with GitHub</a></p>
+{{end}}

@@ -1,0 +1,57 @@
+{
+  "fixture": "installation-found",
+  "captured_at": "2026-12-11T16:10:26Z (MST capture 2026-12-11 09:10 MST)",
+  "captured_by": "C1 spike t_1ca626ae, run 2026-12-11 (real github.com)",
+  "auth": "app-jwt",
+  "request": {
+    "method": "GET",
+    "url": "https://api.github.com/repos/gigawhat/zz-autopen-spike-20261211-0637/installation"
+  },
+  "status": 200,
+  "body": {
+    "id": 191724994,
+    "client_id": "Iv23liDEbMEM1HXv18gi",
+    "account": {
+      "login": "gigawhat",
+      "id": 1088644,
+      "node_id": "MDQ6VXNlcjEwODg2NDQ=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/1088644?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/gigawhat",
+      "html_url": "https://github.com/gigawhat",
+      "followers_url": "https://api.github.com/users/gigawhat/followers",
+      "following_url": "https://api.github.com/users/gigawhat/following{/other_user}",
+      "gists_url": "https://api.github.com/users/gigawhat/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/gigawhat/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/gigawhat/subscriptions",
+      "organizations_url": "https://api.github.com/users/gigawhat/orgs",
+      "repos_url": "https://api.github.com/users/gigawhat/repos",
+      "events_url": "https://api.github.com/users/gigawhat/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/gigawhat/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "repository_selection": "selected",
+    "access_tokens_url": "https://api.github.com/app/installations/191724994/access_tokens",
+    "repositories_url": "https://api.github.com/installation/repositories",
+    "html_url": "https://github.com/settings/installations/191724994",
+    "app_id": 6169938,
+    "app_slug": "autopen-new",
+    "target_id": 1088644,
+    "target_type": "User",
+    "permissions": {
+      "contents": "read",
+      "metadata": "read",
+      "pull_requests": "write"
+    },
+    "events": [],
+    "created_at": "2026-12-11T16:02:36.000Z",
+    "updated_at": "2026-12-11T16:09:19.000Z",
+    "single_file_name": null,
+    "has_multiple_single_files": false,
+    "single_file_paths": [],
+    "suspended_by": null,
+    "suspended_at": null
+  }
+}

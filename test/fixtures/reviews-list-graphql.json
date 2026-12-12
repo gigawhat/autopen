@@ -1,0 +1,42 @@
+{
+  "fixture": "reviews-list-graphql",
+  "captured_at": "2026-12-11T16:32:33Z (MST capture 2026-12-11 09:03-09:40)",
+  "captured_by": "C1 spike t_1ca626ae, run 2026-12-11 (real github.com)",
+  "auth": "installation-token",
+  "request": {
+    "method": "POST",
+    "url": "https://api.github.com/graphql",
+    "body": {
+      "query": "query($o:String!,$n:String!,$pn:Int!){ repository(owner:$o,name:$n){ pullRequest(number:$pn){ number reviews(first:10){ nodes{ id state author{ login __typename } submittedAt } } } } }",
+      "variables": {
+        "o": "gigawhat",
+        "n": "zz-autopen-spike-20261211-0637",
+        "pn": 5
+      }
+    }
+  },
+  "status": 200,
+  "body": {
+    "data": {
+      "repository": {
+        "pullRequest": {
+          "number": 5,
+          "reviews": {
+            "nodes": [
+              {
+                "id": "PRR_kwDOWPj56s8AAAABd6MKNA",
+                "state": "APPROVED",
+                "author": {
+                  "login": "autopen-new",
+                  "__typename": "Bot"
+                },
+                "submittedAt": "2026-12-11T16:12:50Z"
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "note": "App-authored review as GraphQL sees it: author.login = bare slug 'autopen-new' (no [bot]), __typename = Bot \u2014 differs from REST's slug[bot]/Bot; C4 must match both representations"
+}

@@ -1,0 +1,20 @@
+{
+  "fixture": "oauth-token-error",
+  "captured_at": "2026-12-11T16:23:05Z (MST capture 2026-12-11 09:23 MST)",
+  "captured_by": "C1 spike t_1ca626ae, run 2026-12-11 (real github.com)",
+  "auth": "oauth-client",
+  "request": {
+    "method": "POST",
+    "url": "https://github.com/login/oauth/access_token",
+    "body": {
+      "client_id": "Iv23liDEbMEM1HXv18gi",
+      "client_secret": "REDACTED",
+      "code": "garbage-code-for-spike"
+    }
+  },
+  "status": 200,
+  "body": {
+    "raw": "error=redirect_uri_mismatch&error_description=The+redirect_uri+MUST+match+the+registered+callback+URL+for+this+application.&error_uri=https%3A%2F%2Fdocs.github.com%2Fapps%2Fmanaging-oauth-apps%2Ftroubleshooting-authorization-request-errors%2F%23redirect-uri-mismatch2"
+  },
+  "note": "token endpoint validates the registered client; secret redacted in fixture"
+}

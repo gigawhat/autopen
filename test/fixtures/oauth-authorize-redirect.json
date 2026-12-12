@@ -1,0 +1,13 @@
+{
+  "fixture": "oauth-authorize-redirect",
+  "captured_at": "2026-12-11T16:31:17Z (MST capture 2026-12-11 09:03-09:35)",
+  "captured_by": "C1 spike t_1ca626ae, run 2026-12-11 (real github.com)",
+  "auth": "oauth-client",
+  "request": {
+    "method": "GET",
+    "url": "https://github.com/login/oauth/authorize?client_id=Iv23liDEbMEM1HXv18gi&state=spike20261211-0931&scope=read+user+user%3Aemail"
+  },
+  "status": 302,
+  "body": null,
+  "note": "Location: https://github.com/login?client_id=Iv23liDEbMEM1HXv18gi&return_to=%2Flogin%2Foauth%2Fauthorize%3Fclient_id%3DIv23liDEbMEM1HXv18gi%26scope%3Dread%2Buser%2Buser%253Aemail%26state%3Dspike20261211-0931"
+}

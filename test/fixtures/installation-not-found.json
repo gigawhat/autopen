@@ -1,0 +1,17 @@
+{
+  "fixture": "installation-not-found",
+  "captured_at": "2026-12-11T16:10:27Z (MST capture 2026-12-11 09:10 MST)",
+  "captured_by": "C1 spike t_1ca626ae, run 2026-12-11 (real github.com)",
+  "auth": "app-jwt",
+  "request": {
+    "method": "GET",
+    "url": "https://api.github.com/repos/gigawhat/autopen/installation"
+  },
+  "status": 404,
+  "body": {
+    "message": "Not Found",
+    "documentation_url": "https://docs.github.com/rest/apps/apps#get-a-repository-installation-for-the-authenticated-app",
+    "status": "404"
+  },
+  "note": "repo exists, app not installed \u2014 the NOT_INSTALLED path C4 must handle"
+}

@@ -1,0 +1,16 @@
+{{template "base" .}}
+{{define "title"}}Approved — autopen{{end}}
+{{define "content"}}
+<h1>Approved</h1>
+<p class="message">Approved. View the review on GitHub: <a href="{{.ReviewURL}}">{{.ReviewURL}}</a></p>
+{{if .StaleHint}}<p class="hint" role="status">{{.StaleHint}}</p>{{end}}
+<p class="caveat">{{.CodeOwner}}</p>
+<dl class="facts">
+<div><dt>Request ID</dt><dd class="mono">{{.RequestID}}</dd></div>
+{{if .PRURL}}<div><dt>Pull request</dt><dd><a href="{{.PRURL}}">PR link</a></dd></div>{{end}}
+</dl>
+<form method="post" action="/logout">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<button type="submit" class="secondary">Log out</button>
+</form>
+{{end}}

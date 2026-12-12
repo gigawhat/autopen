@@ -1,0 +1,18 @@
+{
+  "fixture": "a1-user-access-tokens-404",
+  "captured_at": "2026-12-11T16:31:17Z (MST capture 2026-12-11 09:03-09:35)",
+  "captured_by": "C1 spike t_1ca626ae, run 2026-12-11 (real github.com)",
+  "auth": "app-jwt",
+  "request": {
+    "method": "POST",
+    "url": "https://api.github.com/app/user-access-tokens",
+    "body": {}
+  },
+  "status": 404,
+  "body": {
+    "message": "Not Found",
+    "documentation_url": "https://docs.github.com/rest",
+    "status": "404"
+  },
+  "note": "PRD \u00a74 endpoint \u2014 absent from the current API (404); GET variant returns 401. Use the documented web flow (oauth-authorize-redirect / oauth-token-error fixtures)"
+}

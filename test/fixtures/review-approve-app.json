@@ -1,0 +1,58 @@
+{
+  "fixture": "review-approve-app",
+  "captured_at": "2026-12-11T16:12:51Z (MST capture 2026-12-11 09:12 MST)",
+  "captured_by": "C1 spike t_1ca626ae, run 2026-12-11 (real github.com)",
+  "auth": "installation-token",
+  "request": {
+    "method": "POST",
+    "url": "https://api.github.com/repos/gigawhat/zz-autopen-spike-20261211-0637/pulls/5/reviews",
+    "body": {
+      "event": "APPROVE",
+      "body": "spike A-2: app approval premise test"
+    }
+  },
+  "status": 200,
+  "body": {
+    "id": 6302140980,
+    "node_id": "PRR_kwDOWPj56s8AAAABd6MKNA",
+    "user": {
+      "login": "autopen-new[bot]",
+      "id": 367916865,
+      "node_id": "BOT_kgDOFe33QQ",
+      "avatar_url": "https://avatars.githubusercontent.com/u/1088644?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/autopen-new%5Bbot%5D",
+      "html_url": "https://github.com/apps/autopen-new",
+      "followers_url": "https://api.github.com/users/autopen-new%5Bbot%5D/followers",
+      "following_url": "https://api.github.com/users/autopen-new%5Bbot%5D/following{/other_user}",
+      "gists_url": "https://api.github.com/users/autopen-new%5Bbot%5D/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/autopen-new%5Bbot%5D/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/autopen-new%5Bbot%5D/subscriptions",
+      "organizations_url": "https://api.github.com/users/autopen-new%5Bbot%5D/orgs",
+      "repos_url": "https://api.github.com/users/autopen-new%5Bbot%5D/repos",
+      "events_url": "https://api.github.com/users/autopen-new%5Bbot%5D/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/autopen-new%5Bbot%5D/received_events",
+      "type": "Bot",
+      "user_view_type": "public",
+      "site_admin": false
+    },
+    "body": "spike A-2: app approval premise test",
+    "state": "APPROVED",
+    "html_url": "https://github.com/gigawhat/zz-autopen-spike-20261211-0637/pull/5#pullrequestreview-6302140980",
+    "pull_request_url": "https://api.github.com/repos/gigawhat/zz-autopen-spike-20261211-0637/pulls/5",
+    "author_association": "NONE",
+    "is_copilot_code_review": false,
+    "copilot_code_review_effort": null,
+    "_links": {
+      "html": {
+        "href": "https://github.com/gigawhat/zz-autopen-spike-20261211-0637/pull/5#pullrequestreview-6302140980"
+      },
+      "pull_request": {
+        "href": "https://api.github.com/repos/gigawhat/zz-autopen-spike-20261211-0637/pulls/5"
+      }
+    },
+    "submitted_at": "2026-12-11T16:12:50Z",
+    "commit_id": "353cbb768b081f963302ca61b0fd359a45a64f37"
+  },
+  "note": "the A-2 premise test \u2014 App APPROVE under classic protection"
+}

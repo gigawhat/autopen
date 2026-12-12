@@ -1,0 +1,24 @@
+{{template "base" .}}
+{{define "title"}}Break-glass PR approvals — autopen{{end}}
+{{define "content"}}
+{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
+{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
+<h1>Break-glass PR approval</h1>
+<p>Signed in as <strong>{{.Login}}</strong>.</p>
+<form method="post" action="/requests" class="stack">
+<p>
+<label for="pr_url">Pull request URL</label>
+<input type="url" id="pr_url" name="pr_url" value="{{.PRURL}}" required autofocus>
+</p>
+<p>
+<label for="reason">Reason (10–5000 characters)</label>
+<textarea id="reason" name="reason" rows="5" required>{{.Reason}}</textarea>
+</p>
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<button type="submit">Request approval</button>
+</form>
+<form method="post" action="/logout">
+<input type="hidden" name="csrf" value="{{.CSRF}}">
+<button type="submit" class="secondary">Log out</button>
+</form>
+{{end}}

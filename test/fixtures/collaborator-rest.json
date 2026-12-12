@@ -1,0 +1,44 @@
+{
+  "fixture": "collaborator-rest",
+  "captured_at": "2026-12-11T16:10:29Z (MST capture 2026-12-11 09:10 MST)",
+  "captured_by": "C1 spike t_1ca626ae, run 2026-12-11 (real github.com)",
+  "auth": "installation-token",
+  "request": {
+    "method": "GET",
+    "url": "https://api.github.com/repos/gigawhat/zz-autopen-spike-20261211-0637/collaborators/gigawhat/permission"
+  },
+  "status": 200,
+  "body": {
+    "permission": "admin",
+    "user": {
+      "login": "gigawhat",
+      "id": 1088644,
+      "node_id": "MDQ6VXNlcjEwODg2NDQ=",
+      "avatar_url": "https://avatars.githubusercontent.com/u/1088644?v=4",
+      "gravatar_id": "",
+      "url": "https://api.github.com/users/gigawhat",
+      "html_url": "https://github.com/gigawhat",
+      "followers_url": "https://api.github.com/users/gigawhat/followers",
+      "following_url": "https://api.github.com/users/gigawhat/following{/other_user}",
+      "gists_url": "https://api.github.com/users/gigawhat/gists{/gist_id}",
+      "starred_url": "https://api.github.com/users/gigawhat/starred{/owner}{/repo}",
+      "subscriptions_url": "https://api.github.com/users/gigawhat/subscriptions",
+      "organizations_url": "https://api.github.com/users/gigawhat/orgs",
+      "repos_url": "https://api.github.com/users/gigawhat/repos",
+      "events_url": "https://api.github.com/users/gigawhat/events{/privacy}",
+      "received_events_url": "https://api.github.com/users/gigawhat/received_events",
+      "type": "User",
+      "user_view_type": "public",
+      "site_admin": false,
+      "permissions": {
+        "admin": true,
+        "maintain": true,
+        "push": true,
+        "triage": true,
+        "pull": true
+      },
+      "role_name": "admin"
+    },
+    "role_name": "admin"
+  }
+}

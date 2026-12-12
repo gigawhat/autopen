@@ -1,0 +1,147 @@
+# ci.yml — CI for the autopen module (C12; PLAN.md A-30). On every push the
+# `golang` job runs gate commands 2, 4, 7, 5 (PLAN.md §Verification Strategy)
+# in order; the `e2e` job (command 9, REQ-54) is gated on its CI secrets (A-31).
+#
+# Runner: the instance's self-hosted runner, labels [self-hosted, linux] — same
+# runner/label set proven by knaive/knaive on this Forgejo instance. The job
+# image ships git+curl only, so tools bootstrap download-only into the
+# workspace (no sudo/apt), each sha256-verified against an inline digest.
+name: ci
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: false # queue behind the single runner; never abort an in-flight gate
+
+jobs:
+  golang:
+    name: golang
+    runs-on: [self-hosted, linux]
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Bootstrap Go 1.27.5
+        run: |
+          set -euo pipefail
+          TOOLS="$GITHUB_WORKSPACE/.tools"
+          mkdir -p "$TOOLS"
+          export PATH="$TOOLS/go/bin:$PATH"
+          if [ "$(go env GOVERSION 2>/dev/null || echo none)" != "go1.27.5" ]; then
+            curl -fsSL -o "$TOOLS/go.tgz" "https://go.dev/dl/go1.27.5.linux-amd64.tar.gz"
+            want="174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91"
+            got=$(sha256sum "$TOOLS/go.tgz" | cut -d' ' -f1)
+            if [ "$want" != "$got" ]; then
+              echo "go checksum mismatch: want=$want got=$got" >&2
+              exit 1
+            fi
+            rm -rf "$TOOLS/go"
+            tar -xzf "$TOOLS/go.tgz" -C "$TOOLS"
+            rm -f "$TOOLS/go.tgz"
+          fi
+          echo "$TOOLS/go/bin" >> "$GITHUB_PATH"
+          go version
+
+      - name: Bootstrap golangci-lint v2.16.0
+        run: |
+          set -euo pipefail
+          BIN="$GITHUB_WORKSPACE/.bin"
+          mkdir -p "$BIN"
+          export PATH="$BIN:$PATH"
+          if [ "$(golangci-lint version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1 || true)" != "2.16.0" ]; then
+            curl -fsSL -o "$BIN/golangci-lint.tgz" "https://github.com/golangci/golangci-lint/releases/download/v2.16.0/golangci-lint-2.16.0-linux-amd64.tar.gz"
+            want="9bb2f6f4a1d527a30f4dbf185efcb6435e86578f3bef62eb0a476467ca15e758"
+            got=$(sha256sum "$BIN/golangci-lint.tgz" | cut -d' ' -f1)
+            if [ "$want" != "$got" ]; then
+              echo "golangci-lint checksum mismatch: want=$want got=$got" >&2
+              exit 1
+            fi
+            rm -rf "$BIN/.gclint-tmp" "$BIN/golangci-lint"
+            mkdir -p "$BIN/.gclint-tmp"
+            tar -xzf "$BIN/golangci-lint.tgz" -C "$BIN/.gclint-tmp"
+            mv "$BIN/.gclint-tmp/golangci-lint-2.16.0-linux-amd64/golangci-lint" "$BIN/golangci-lint"
+            chmod +x "$BIN/golangci-lint"
+            rm -rf "$BIN/.gclint-tmp" "$BIN/golangci-lint.tgz"
+          fi
+          echo "$BIN" >> "$GITHUB_PATH"
+          golangci-lint version
+
+      # Command 1 (setup only, not a gate): prime the module cache.
+      - name: go mod download
+        run: go mod download
+
+      # Command 2 — build
+      - name: go build
+        run: go build ./...
+
+      # Command 4 — static vet
+      - name: go vet
+        run: go vet ./...
+
+      # Command 7 — unit + integration (race)
+      - name: go test -race
+        run: go test -race ./...
+
+      # Command 5 — lint (.golangci.yml; binary version pinned above)
+      - name: golangci-lint run
+        run: golangci-lint run
+
+  e2e:
+    name: e2e
+    needs: [golang]
+    # A-31/REQ-54: the throwaway-account credential set lives in repo secrets;
+    # the job runs only when all eight required values are present. Without them
+    # the e2e package is a clean skip (verified both ways), so a secretless CI
+    # stays green and the real E2E runs for Gate A once the secrets land.
+    if: ${{ secrets.E2E_GITHUB_TOKEN && secrets.E2E_SESSION_KEY && secrets.GITHUB_APP_ID && secrets.GITHUB_CLIENT_ID && secrets.GITHUB_CLIENT_SECRET && secrets.GITHUB_APP_PRIVATE_KEY && secrets.E2E_OWNER && secrets.E2E_REPO }}
+    runs-on: [self-hosted, linux]
+    timeout-minutes: 30
+    env:
+      E2E_GITHUB_TOKEN: ${{ secrets.E2E_GITHUB_TOKEN }}
+      E2E_SESSION_KEY: ${{ secrets.E2E_SESSION_KEY }}
+      GITHUB_APP_ID: ${{ secrets.GITHUB_APP_ID }}
+      GITHUB_CLIENT_ID: ${{ secrets.GITHUB_CLIENT_ID }}
+      GITHUB_CLIENT_SECRET: ${{ secrets.GITHUB_CLIENT_SECRET }}
+      GITHUB_APP_PRIVATE_KEY: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
+      E2E_OWNER: ${{ secrets.E2E_OWNER }}
+      E2E_REPO: ${{ secrets.E2E_REPO }}
+      E2E_PR: ${{ secrets.E2E_PR }}
+      E2E_NONWRITER_TOKEN: ${{ secrets.E2E_NONWRITER_TOKEN }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Bootstrap Go 1.27.5
+        run: |
+          set -euo pipefail
+          TOOLS="$GITHUB_WORKSPACE/.tools"
+          mkdir -p "$TOOLS"
+          export PATH="$TOOLS/go/bin:$PATH"
+          if [ "$(go env GOVERSION 2>/dev/null || echo none)" != "go1.27.5" ]; then
+            curl -fsSL -o "$TOOLS/go.tgz" "https://go.dev/dl/go1.27.5.linux-amd64.tar.gz"
+            want="174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91"
+            got=$(sha256sum "$TOOLS/go.tgz" | cut -d' ' -f1)
+            if [ "$want" != "$got" ]; then
+              echo "go checksum mismatch: want=$want got=$got" >&2
+              exit 1
+            fi
+            rm -rf "$TOOLS/go"
+            tar -xzf "$TOOLS/go.tgz" -C "$TOOLS"
+            rm -f "$TOOLS/go.tgz"
+          fi
+          echo "$TOOLS/go/bin" >> "$GITHUB_PATH"
+          go version
+
+      # Command 1 (setup only, not a gate): prime the module cache.
+      - name: go mod download
+        run: go mod download
+
+      # Command 9 — gated end-to-end (A-31/REQ-54)
+      - name: go test -race ./e2e/
+        run: go test -race ./e2e/
