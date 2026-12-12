@@ -137,19 +137,9 @@ jobs:
 
       # TEMPORARY (C12 t_38eed5e3): per-step journaling — run logs are not
       # readable by a non-admin token, so every step appends its outcome to
-      # run-journal.txt (workspace-persistent) and the upload step ships it
-      # as an artifact. Removed once the dry run validates.
-
-      - name: "Upload journal (temporary)"
-        if: always()
-        continue-on-error: true
-        uses: forgejo/upload-artifact@v4
-        with:
-          name: run-journal
-          path: |
-            run-journal.txt
-            runner-diagnostics.txt
-          if-no-files-found: ignore
+      # run-journal.txt (workspace-persistent); the upload step (last in the
+      # job, if: always()) ships it as an artifact. Removed once the dry run
+      # validates.
 
       - name: Preflight (docker client + daemon + jq)
         run: |
@@ -537,3 +527,18 @@ jobs:
           docker logout "$REGISTRY" >/dev/null 2>&1 || true
           RUNNER_TEMP="${RUNNER_TEMP:-$GITHUB_WORKSPACE/.runnertmp}"
           rm -rf "$RUNNER_TEMP/docker-config" "$RUNNER_TEMP/build-metadata.json"
+
+      # TEMPORARY (C12 t_38eed5e3) — removed once the dry run validates.
+      - name: "Upload journal (temporary)"
+        if: always()
+        continue-on-error: true
+        uses: forgejo/upload-artifact@v4
+        with:
+          name: run-journal
+          path: run-journal.txt
+          if-no-files-found: ignore
+
+      - name: "Remove journal (temporary)"
+        if: always()
+        run: |
+          rm -f "$GITHUB_WORKSPACE/run-journal.txt" "$GITHUB_WORKSPACE/build.log" "$GITHUB_WORKSPACE/trivy.log" "$GITHUB_WORKSPACE/smoke-run.log"
