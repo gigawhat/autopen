@@ -393,3 +393,59 @@ in scratch and rendered (no repo files touched).
   image reference `ghcr.io/gigawhat/autopen`, tag contract `sha-<shortsha>`/`latest`.
 - `docker/BASE_IMAGES.md` (t_2b9c6d22) — base-image digest pins.
 - `docs/runbook.md` §1/§3/§7 — App-per-environment, placeholder table, apply/rollback.
+
+---
+
+## 10. Deviations (t_e821ff9e — appended per the header's authority, 2026-12-11)
+
+§8 R8 required the migration card to take in the `feat/container-image` tree
+**before** its first `deploy/` commit. The tree landed via merge `98fd3d5`
+(tip `ce3f14f` — **not yet merged to `main`**). The landed tree is **not** the
+§3 target; the differences, all verified on this branch:
+
+| # | §3 target (this note) | Landed tree (t_70f9e104, C10) |
+|---|---|---|
+| 1 | base = the seven manifests verbatim (token-faithful; the `namespace:` directive carries `__NAMESPACE__`) | base = **5** files with all-**concrete** values (`namespace: autopen`) plus a **ServiceAccount**; the **Secret is absent from the whole tree** (D7 keeps it in the base; the task says keep existing Secret handling) |
+| 2 | exactly one overlay — `prod` (§2 ruling: one environment exists) | **two** overlays (`prod`, `staging`); `deploy/README.md` asserts "the environments present here (`staging`, `prod`) are the ones that exist today" — contradicts §2 directly |
+| 3 | environment values are `__TOKEN__`s, substituted out-of-band (D6/D7/D12; runbook §3.1 flow) | **concrete defaults + sentinels**: `autopen-prod`, `autopen.example.com`, `letsencrypt-prod`, `ingress-nginx`, `REPLACE_WITH_*` (config), `sha-0000000` (image) — the rendered stream matches neither the runbook token table nor the C14 `__PLACEHOLDER__` convention |
+| 4 | no `components/` (D10); PDB + Ingress are plain base resources | `components/{pdb,ingress,hpa}`; both overlays opt into pdb+ingress; the HPA is enabled nowhere (pinned 1/1 no-op — OOS-13 respected) |
+| 5 | the image delta is the **only** allowed difference (§4); **modifications of existing objects are not allowed** | the Deployment gains labels, a RollingUpdate strategy, `serviceAccountName`, liveness/readiness timing params, a startupProbe, and `imagePullSecrets[ghcr-pull]`; **every rendered object** gains `app: autopen` labels and a concrete namespace |
+
+**Verification evidence** (this branch; kubectl v1.37.4 with bundled kustomize
+v5.8.1; kubeconform `-strict -kubernetes-version 1.37.0`):
+
+| Check | Result |
+|---|---|
+| `kubectl kustomize` — base / overlays/prod / overlays/staging | render OK: 5 / 7 / 7 objects; **kubeconform 100% valid** |
+| `kubectl apply --dry-run=client -k` (live kind cluster v1.37.0 — recreated `kind-qa-deploy-validate`; the prior node container had been pruned) | base, prod, and staging all pass (satisfies R1's live-API requirement locally) |
+| `scripts/validate-k8s.sh` (C14 entrypoint; base + every overlay + components) | **exit 1** — `no-latest-image` **blocking** on base and staging (both render `ghcr.io/gigawhat/autopen:latest`); prod (`sha-0000000` sentinel) and the 3 components pass |
+| `scripts/parity-diff.sh test/k8s-baseline/base.yaml deploy/k8s/overlays/prod` | **exit 1** (214-line canonical diff): of the 7 baseline objects, **all 6 shared objects differ** (namespace value, image, labels, added fields, sentinel values); the **Secret is dropped**; a **ServiceAccount is added**; zero objects are semantically identical. The 5-path ingress allowlist (A-47), selectors, ports, resources, probe paths, and grace period are intact |
+| O-4 map check (pinned-script form, `BASE=6a47aeb BRANCH=<this tip>`) | **MAP COMPLETE** — 35 added paths, 0 unmapped |
+
+**Consequence.** The acceptance criteria "rendered output is semantically equivalent to
+the old raw manifests" and "no bare duplicate manifests remain" **cannot be satisfied**
+against the landed tree, and deleting the seven flat manifests would delete the **only
+copy of the Secret definition** and the parity anchor. The deletion is therefore
+**held**; the seven flat files remain on the branch next to the kustomize tree until
+the conflict below is resolved.
+
+**Resolution options (planner ruling required — collision rule 8/9; §3 header):**
+
+- **A — conform the still-unmerged `feat/container-image` tree to this note.** Token-
+  faithful base (the seven files, `__TOKEN__`s, Secret in base), one overlay, no
+  probe/strategy/label additions — while keeping the tree's non-conflicting contracts
+  (canonical image name, ServiceAccount, pull-secret documentation, the optional HPA
+  no-op). Parity then passes by construction; the migration card deletes the flat
+  files and re-verifies.
+- **B — accept the landed tree** and re-rule the frozen items: §2 (does staging
+  exist?), §4 (parity anchor = the concretized values; Secret out-of-band by design),
+  D6/D7/D12 (sentinels replace the token flow), and the C14 `no-latest-image` rule
+  (base/staging tracking `:latest` becomes a deliberate design, not a finding). B
+  re-litigates frozen artefacts owned by three cards.
+
+**Recommendation: A** — every frozen contract stays intact and only the still-unmerged
+branch is amended; B re-opens §2/§4 and the C14 gate. Independent of the ruling,
+two C11/planner items from §5 are now live on this branch: the runbook §3.1
+registry/image table row and the §3.3 OOS-22 sentence go stale with the canonical
+image + publish workflow, and `deploy/README.md`'s staging claim needs the planner's
+scope ruling.
