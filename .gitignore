@@ -11,3 +11,10 @@ coverage.*
 # Editor / IDE
 .idea/
 .vscode/
+
+# k8s manifest validation (C12 validate-k8s-manifests job / C14 scripts):
+# rendered manifests (the CI run artifact) and the pinned, sha256-verified
+# tool downloads — never committed (O-3b, docs/k8s-validation.md §6–7)
+/rendered/
+/.bin/
+/.tools/

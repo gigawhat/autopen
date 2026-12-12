@@ -27,7 +27,7 @@ require_tool() {
     return 2
   fi
   case "$name" in
-    kubeconform) v="$("$t" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)" ;;
+    kubeconform) v="$("$t" -v 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)" ;;
     kube-linter) v="$("$t" version   2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)" ;;
     yq)          v="$("$t" --version 2>/dev/null | grep -oE 'v[0-9]+\.[0-9]+\.[0-9]+' | head -1 | sed 's/^v//')" ;;
     jq)          v="$("$t" --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)" ;;

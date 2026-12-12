@@ -1,6 +1,13 @@
 # ci.yml — CI for the autopen module (C12; PLAN.md A-30). On every push the
 # `golang` job runs gate commands 2, 4, 7, 5 (PLAN.md §Verification Strategy)
 # in order; the `e2e` job (command 9, REQ-54) is gated on its CI secrets (A-31).
+# The `validate-k8s-manifests` job is the C14 k8s manifest gate
+# (docs/k8s-validation.md §7): it renders every Kustomize overlay under
+# deploy/k8s and fails the merge on schema (kubeconform -strict) or blocking
+# policy findings. It runs on pushes that touch the k8s tree / C14 toolchain /
+# this workflow (any branch, diff-detected in-job) and on pull requests
+# against main (the `pull_request` paths filter below) — the same trigger
+# pattern as container-image.yml.
 #
 # Runner: the instance's self-hosted runner, labels [self-hosted, linux] — same
 # runner/label set proven by knaive/knaive on this Forgejo instance. The job
@@ -9,7 +16,16 @@
 name: ci
 
 on:
-  push:
+  push: # all branches — golang/e2e run exactly as they do today (any push)
+  pull_request: # PR-event coverage for validate-k8s-manifests (k8s paths only)
+    branches: [main]
+    paths: # the exact spec the in-job diff detection on push uses (kept in sync)
+      - 'deploy/k8s/**'            # base + every overlay (the gated tree, C10)
+      - 'scripts/*k8s*'            # _k8s.sh, validate-k8s.sh, render-k8s.sh (C14)
+      - 'scripts/parity-diff.sh'   # C14 (no "k8s" in the name — listed explicitly)
+      - 'scripts/*.jq'             # k8s-policy.jq, k8s-canonical.jq (C14)
+      - 'test/k8s-baseline/**'     # parity baseline, migration-only fixture (C14)
+      - '.forgejo/workflows/ci.yml'
 
 permissions:
   contents: read
@@ -21,6 +37,9 @@ concurrency:
 jobs:
   golang:
     name: golang
+    # push only: with the pull_request trigger added, the PR event would
+    # otherwise double-run the Go gates on the single shared runner.
+    if: ${{ github.event_name == 'push' }}
     runs-on: [self-hosted, linux]
     timeout-minutes: 30
     steps:
@@ -99,7 +118,9 @@ jobs:
     # the job runs only when all eight required values are present. Without them
     # the e2e package is a clean skip (verified both ways), so a secretless CI
     # stays green and the real E2E runs for Gate A once the secrets land.
-    if: ${{ secrets.E2E_GITHUB_TOKEN && secrets.E2E_SESSION_KEY && secrets.GITHUB_APP_ID && secrets.GITHUB_CLIENT_ID && secrets.GITHUB_CLIENT_SECRET && secrets.GITHUB_APP_PRIVATE_KEY && secrets.E2E_OWNER && secrets.E2E_REPO }}
+    # Push only: the pull_request event (k8s-gate coverage) must not re-run the
+    # Go gates or the e2e suite.
+    if: ${{ github.event_name == 'push' && secrets.E2E_GITHUB_TOKEN && secrets.E2E_SESSION_KEY && secrets.GITHUB_APP_ID && secrets.GITHUB_CLIENT_ID && secrets.GITHUB_CLIENT_SECRET && secrets.GITHUB_APP_PRIVATE_KEY && secrets.E2E_OWNER && secrets.E2E_REPO }}
     runs-on: [self-hosted, linux]
     timeout-minutes: 30
     env:
@@ -145,3 +166,166 @@ jobs:
       # Command 9 — gated end-to-end (A-31/REQ-54)
       - name: go test -race ./e2e/
         run: go test -race ./e2e/
+
+  validate-k8s-manifests:
+    name: validate-k8s-manifests
+    # C14 gate (docs/k8s-validation.md §7): render every Kustomize overlay under
+    # deploy/k8s (base + all overlays — a new overlay is covered automatically),
+    # schema-validate the render (kubeconform -strict, k8s 1.37.0) and run the
+    # blocking/advisory policy pipeline; any blocking finding fails the merge.
+    # No `needs` — independent of the Go gates. Blocking steps have NO
+    # continue-on-error; the only advisory step (kube-linter, §4.3) is by
+    # design never a failure.
+    runs-on: [self-hosted, linux]
+    timeout-minutes: 15
+    env:
+      # The spec's pins (k8s-validation.md §2): full x.y.z — kubeconform rejects
+      # a bare 1.37. Rendered manifests land in rendered/ (gitignored, O-3b)
+      # for the artifact upload; the script also prints them on any failure.
+      AUTOPEN_K8S_VERSION: 1.37.0
+      AUTOPEN_K8S_RENDERED_DIR: ${{ github.workspace }}/rendered
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # full history — the diff-based detection below needs the push baseline
+
+      - name: Detect k8s-related changes
+        id: k8s
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          # The path spec this job guards — kept in sync with the `on.pull_request.paths`
+          # list: the k8s tree, the C14 toolchain (scripts + jq filters), the
+          # parity baseline, and this workflow.
+          PATTERN='^(deploy/k8s/|scripts/(_k8s|validate-k8s|render-k8s|parity-diff)\.sh$|scripts/.*\.jq$|test/k8s-baseline/|\.forgejo/workflows/ci\.yml$)'
+          if [ "$EVENT" = "pull_request" ]; then
+            # The workflow-level paths filter already matched — trust it.
+            changed=true
+          else
+            # push: diff the pushed range. Safe defaults run the gate (never
+            # silently skip): a brand-new branch has no usable baseline
+            # (zero sha), and an unresolvable baseline (rewritten history)
+            # falls back to the whole tree.
+            case "$BEFORE" in
+              "" | 0000000000000000000000000000000000000000)
+                files="$(git ls-files)" ;;
+              *)
+                if ! files="$(git diff --name-only "$BEFORE" "$SHA" 2>/dev/null)"; then
+                  files="$(git ls-files)"
+                fi
+                ;;
+            esac
+            n="$(printf '%s\n' "$files" | grep -cE "$PATTERN" || true)"
+            if [ "${n:-0}" -gt 0 ]; then changed=true; else changed=false; fi
+            echo "changed paths: $(printf '%s\n' "$files" | wc -l) (k8s-matched: ${n:-0})"
+          fi
+          echo "k8s=$changed" >> "$GITHUB_OUTPUT"
+          echo "k8s gate: $([ "$changed" = true ] && echo RUN || echo no-op — no k8s paths changed)"
+
+      - name: Bootstrap pinned k8s toolchain (docs/k8s-validation.md §2)
+        if: steps.k8s.outputs.k8s == 'true'
+        run: |
+          set -euo pipefail
+          BIN="$GITHUB_WORKSPACE/.bin"
+          mkdir -p "$BIN"
+          # The runner workspace persists across runs, so the first run's
+          # downloads are the cache: skip the download when the binary is
+          # already present with the exact pinned digest (stricter than a
+          # version-string guard — no per-tool version-flag parsing).
+          # Entry: name | download-url | download-digest | binary-digest | inner-file (archives)
+          install_tool() {
+            local name="$1" url="$2" dl_digest="$3" bin_digest="$4" inner="${5:-}" got
+            if [ -x "$BIN/$name" ] && [ "$(sha256sum "$BIN/$name" | cut -d' ' -f1)" = "$bin_digest" ]; then
+              echo "$name: pinned binary present — reusing (persistent workspace)"
+              return 0
+            fi
+            curl -fsSL -o "$BIN/$name.dl" "$url"
+            got="$(sha256sum "$BIN/$name.dl" | cut -d' ' -f1)"
+            if [ "$dl_digest" != "$got" ]; then
+              echo "$name checksum mismatch: want=$dl_digest got=$got" >&2
+              exit 1
+            fi
+            if [ -n "$inner" ]; then
+              rm -rf "$BIN/.x-$name"
+              mkdir -p "$BIN/.x-$name"
+              tar -xzf "$BIN/$name.dl" -C "$BIN/.x-$name"
+              mv "$BIN/.x-$name/$inner" "$BIN/$name"
+              rm -rf "$BIN/.x-$name" "$BIN/$name.dl"
+            else
+              mv "$BIN/$name.dl" "$BIN/$name"
+            fi
+            chmod +x "$BIN/$name"
+            got="$(sha256sum "$BIN/$name" | cut -d' ' -f1)"
+            [ "$got" = "$bin_digest" ] || { echo "$name installed-binary digest mismatch: want=$bin_digest got=$got" >&2; exit 1; }
+            echo "$name: installed"
+          }
+          # linux-amd64, single static binaries — digests are the §2 table
+          # (archive digests for the two .tar.gz releases, binary digests for all five).
+          install_tool kustomize   "https://github.com/kubernetes-sigs/kustomize/releases/download/kustomize%2Fv5.8.1/kustomize_v5.8.1_linux_amd64.tar.gz"  "029a7f0f4e1932c52a0476cf02a0fd855c0bb85694b82c338fc648dcb53a819d" "f7b1605aa5143e0dcbd754a4d43c47ad7a560c540b1356b064d69fe236164494" "kustomize"
+          install_tool kubeconform "https://github.com/yannh/kubeconform/releases/download/v0.8.0/kubeconform-linux-amd64.tar.gz"                  "9bc2bffbf71f261128533edaf912153948b7ff238f9a531ae6d34466ec287883" "457722b36e98d7bdbc91525e594951ef5d7ea3a29da2d13b9b28a2fb8a5097b7" "kubeconform"
+          install_tool yq          "https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_amd64"                                            "129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973" "129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973"
+          install_tool jq          "https://github.com/jqlang/jq/releases/download/jq-1.7.1/jq-linux-amd64"                                              "5942c9b0934e510ee61eb3e30273f1b3fe2590df93933a93d7c58b81d19c8ff5" "5942c9b0934e510ee61eb3e30273f1b3fe2590df93933a93d7c58b81d19c8ff5"
+          install_tool kube-linter "https://github.com/stackrox/kube-linter/releases/download/v0.8.3/kube-linter-linux"                                  "618d299a3e2839c8ca9d86fce0db617be0fba41f0fecbbbfb7fbf1c04299fae1" "618d299a3e2839c8ca9d86fce0db617be0fba41f0fecbbbfb7fbf1c04299fae1"
+          chmod +x "$BIN"/* 2>/dev/null || true
+          echo "$BIN" >> "$GITHUB_PATH"
+          "$BIN/kustomize" version 2>/dev/null | head -1
+          "$BIN/kubeconform" -v 2>/dev/null | head -1
+          "$BIN/yq" --version 2>/dev/null | head -1
+          "$BIN/jq" --version 2>/dev/null | head -1
+          "$BIN/kube-linter" version 2>/dev/null | head -1
+
+      - name: Validate all overlays (render + schema + policy — scripts/validate-k8s.sh)
+        if: steps.k8s.outputs.k8s == 'true'
+        run: |
+          set -euo pipefail
+          # The persistent workspace may hold a previous run's renders — the
+          # artifact must be exactly this run's output.
+          rm -rf "$GITHUB_WORKSPACE/rendered"
+          # No args = every kustomization under deploy/k8s (base + every overlay),
+          # each rendered then schema-checked then policy-checked; exit 0 = green,
+          # 1 = blocking failure (the step fails, the job fails, the merge blocks),
+          # 2 = tooling error.
+          scripts/validate-k8s.sh
+
+      - name: Render parity (base vs pre-migration baseline — C14 §5)
+        if: steps.k8s.outputs.k8s == 'true'
+        run: |
+          set -euo pipefail
+          if [ -f test/k8s-baseline/base.yaml ]; then
+            # Proves the bare-YAML→Kustomize migration stayed behavior-preserving;
+            # a non-empty canonical diff fails the gate. The baseline is a
+            # migration-only fixture — once the merged layout has passed parity
+            # here, a follow-up archives it and this step becomes a no-op.
+            scripts/parity-diff.sh test/k8s-baseline/base.yaml deploy/k8s/base
+          else
+            echo "test/k8s-baseline/base.yaml absent (post-migration archive) — parity check skipped"
+          fi
+
+      - name: kube-linter (advisory only — C14 §4.3)
+        if: steps.k8s.outputs.k8s == 'true'
+        run: |
+          set -euo pipefail
+          # Prints findings, never fails: kube-linter has no per-check severity,
+          # so its broad check set (latest-tag on untagged images,
+          # pdb-unhealthy-pod-eviction-policy) false-positives on the MVP — the
+          # deterministic jq policy pipeline above is the actual gate.
+          if [ -d rendered ]; then
+            ./.bin/kube-linter lint rendered/ > k8s-advisory.txt 2>&1 || true
+            cat k8s-advisory.txt
+          else
+            echo "no rendered manifests to lint (an earlier step failed)"
+          fi
+
+      - name: Upload rendered manifests (artifact)
+        # always(): on a gate failure the renders are the post-mortem; on
+        # success they double as the review artifact.
+        if: always() && steps.k8s.outputs.k8s == 'true'
+        uses: forgejo/upload-artifact@v4
+        with:
+          name: rendered-manifests
+          path: rendered/
+          if-no-files-found: ignore
