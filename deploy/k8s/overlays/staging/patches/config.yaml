@@ -1,0 +1,11 @@
+# Strategic-merge patch: add the two REQUIRED, no-default config vars to the
+# autopen ConfigMap (the 8 defaulted vars from base are preserved). Both are
+# non-secret identifiers (C2 contract: they live in the ConfigMap, not the
+# Secret). SENTINELS — replace with the staging GitHub App's real values.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: autopen
+data:
+  GITHUB_APP_ID: "REPLACE_WITH_STAGING_APP_ID"
+  GITHUB_CLIENT_ID: "REPLACE_WITH_STAGING_CLIENT_ID"

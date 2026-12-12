@@ -1,0 +1,44 @@
+# Keep the docker build context minimal and secret-free. The builder stage
+# needs only Go sources plus go.mod/go.sum; everything else is excluded so it
+# can never leak into a layer (PLAN.md C10; the build gate in
+# .forgejo/workflows/ci.yml never needed any of this either).
+
+# VCS — never in an image
+.git
+.gitignore
+
+# CI / platform config
+.forgejo/
+
+# Build outputs and dependency caches (bin/ mirrors .gitignore; vendor/ is a
+# guard for the future — the build uses the module cache, not vendor/)
+bin/
+*.exe
+*.test
+*.out
+coverage.*
+*.prof
+vendor/
+node_modules/
+
+# Test code and fixtures — not needed to build the binary
+**/*_test.go
+e2e/
+test/
+
+# Docs, planning artefacts, markdown (no build value)
+docs/
+*.md
+
+# Local env files and private keys — never in any layer
+.env
+.env.*
+*.env
+id_rsa
+id_ed25519
+*.pem
+*.key
+
+# Editor / IDE
+.idea/
+.vscode/

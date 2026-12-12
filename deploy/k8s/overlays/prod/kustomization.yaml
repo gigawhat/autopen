@@ -1,0 +1,31 @@
+# autopen — production environment (rendering entrypoint).
+#
+#   kubectl apply -k deploy/k8s/overlays/prod
+#
+# Pins the environment-specific values: namespace, image tag, the two required
+# GitHub App config vars, and the GHCR pull secret. The Ingress uses the
+# component defaults (autopen.example.com / letsencrypt-prod) — no ingress
+# patch. See ../../README.md for the full deploy / pin / secret / rollback how-to.
+resources:
+  - ../../base
+  # Optional add-ons this environment enables (component directories):
+  - ../../components/pdb
+  - ../../components/ingress
+  # HPA (../../components/hpa) is deliberately NOT enabled: OOS-13.
+
+namespace: autopen-prod
+
+# Production pins an IMMUTABLE image tag. The base tracks `latest`; here set
+# newTag to the release's sha-<shortsha> before applying (../../README.md §Pinning
+# an image). `sha-0000000` is a sentinel — replace it with the real build tag.
+images:
+  - name: ghcr.io/gigawhat/autopen
+    newTag: sha-0000000
+
+patches:
+  # Adds the two required, no-default config vars (GITHUB_APP_ID,
+  # GITHUB_CLIENT_ID) to the autopen ConfigMap. SENTINELS — replace with the
+  # production GitHub App's real identifiers before deploying.
+  - path: patches/config.yaml
+  # Attach the GHCR pull secret for the private registry (created out-of-band).
+  - path: patches/image-pull-secret.yaml

@@ -1,0 +1,5 @@
+# Optional component: HorizontalPodAutoscaler. NOT enabled by any overlay
+# (OOS-13: in-memory rate limiter — see hpa.yaml). Included for the v1.1
+# shared-store limiter. Overlays opt in via: resources: [../../components/hpa]
+resources:
+  - hpa.yaml

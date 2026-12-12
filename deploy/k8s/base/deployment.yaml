@@ -1,0 +1,88 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: autopen
+  labels:
+    app: autopen
+spec:
+  # REQ-1 / OOS-13: the rate limiter is in-memory, so a single replica keeps
+  # cooldown guarantees exact. Do NOT scale past 1 without the v1.1
+  # shared-store limiter (PRD v1.1 roadmap) — N replicas dilute the in-memory
+  # window ~N×.
+  replicas: 1
+  selector:
+    matchLabels:
+      app: autopen
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0
+  template:
+    metadata:
+      labels:
+        app: autopen
+    spec:
+      serviceAccountName: autopen
+      # The app makes no k8s API calls; do not hand it a service-account token.
+      automountServiceAccountToken: false
+      # 30 s grace covers the 25 s in-app shutdown timeout plus margin (A-27).
+      terminationGracePeriodSeconds: 30
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: autopen
+          # Resolved by the images: transformer in kustomization.yaml
+          # (ghcr.io/gigawhat/autopen:<tag>); overlays pin sha-<shortsha>.
+          image: ghcr.io/gigawhat/autopen
+          # No image publishing gate in this base; a pull must not be required
+          # for local/kind clusters that load the image (OOS-22).
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8080
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: autopen
+            # Documented reference: the Secret `autopen` is created out-of-band
+            # (never committed — REQ-41). See ../README.md §Secrets.
+            - secretRef:
+                name: autopen
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            # Generous startup window before liveness is allowed to kill the pod.
+            failureThreshold: 30
+            periodSeconds: 2
+          resources:
+            requests:
+              cpu: 50m
+              memory: 64Mi
+            limits:
+              cpu: 500m
+              memory: 128Mi
+          securityContext:
+            runAsNonRoot: true
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL

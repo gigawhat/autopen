@@ -1,0 +1,32 @@
+# autopen — Kustomize base (cluster-agnostic).
+#
+# Render:   kubectl kustomize deploy/k8s/base
+# Deploy:   kubectl apply -k deploy/k8s/overlays/<env>   (see ../README.md)
+#
+# This base is a TEMPLATE, not a deployable unit on its own:
+#   * every value in it is concrete (no __PLACEHOLDER__ tokens, no sentinels);
+#   * the Deployment references the Secret `autopen`, which is created
+#     out-of-band per environment and is NEVER committed (REQ-41).
+# Environment-specific values (namespace, hostname, image tag, the two
+# required GitHub App config vars, resource sizing) live in overlays/<env>/.
+#
+# Layout author of record: t_70f9e104 on feat/container-image (collision rule 8).
+resources:
+  - namespace.yaml
+  - serviceaccount.yaml
+  - deployment.yaml
+  - service.yaml
+  - configmap.yaml
+  # Optional add-ons (Ingress, HPA, PDB) are NOT in the base: they are
+  # components/ resources that overlays opt into via `resources:` below.
+
+# Cluster-agnostic defaults; overlays override per environment.
+namespace: autopen
+
+# Image reference convention (docs/notes/container-image.md, single source of
+# truth): ghcr.io/gigawhat/autopen with tags sha-<shortsha> (immutable) and
+# latest (main head). The base tracks `latest`; overlays pin an immutable
+# sha-<shortsha> tag (../README.md §Pinning an image).
+images:
+  - name: ghcr.io/gigawhat/autopen
+    newTag: latest
