@@ -252,7 +252,10 @@ jobs:
           echo "Image: $image | tags: $tags | VERSION=$version"
 
       - name: Log in to ghcr.io
-        if: ${{ github.event_name != 'pull_request' }}
+        # push events only: the sole push trigger is main. Dispatch and PR
+        # runs never touch registry credentials — the REGISTRY_TOKEN secret
+        # must exist before the consolidated PR merges (see header).
+        if: ${{ github.event_name == 'push' }}
         env:
           TOKEN: ${{ secrets.REGISTRY_TOKEN }}
           REGISTRY_USER: ${{ vars.REGISTRY_USERNAME || github.actor }}
@@ -267,10 +270,10 @@ jobs:
             exit 1
           fi
 
-      - name: Build${{ github.event_name != 'pull_request' && ' and push' || ' (load only — never pushed)' }}
+      - name: Build${{ github.event_name == 'push' && ' and push' || ' (load only — never pushed)' }}
         id: build
         env:
-          IS_PUBLISH: ${{ github.event_name != 'pull_request' }}
+          IS_PUBLISH: ${{ github.event_name == 'push' }}
         run: |
           set -euo pipefail
           RUNNER_TEMP="${RUNNER_TEMP:-$GITHUB_WORKSPACE/.runnertmp}"
@@ -315,7 +318,7 @@ jobs:
           echo "Build digest: $digest"
 
       - name: Verify published image (pull + platform)
-        if: ${{ github.event_name != 'pull_request' }}
+        if: ${{ github.event_name == 'push' }}
         env:
           IMAGE_DIGEST: ${{ steps.build.outputs.digest }}
         run: |
