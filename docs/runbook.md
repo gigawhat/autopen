@@ -67,6 +67,12 @@ The MVP ships **7 plain-YAML manifests** in `deploy/k8s/` plus a multi-stage `Do
 A-29). The manifests carry `__UPPER_SNAKE_PLACEHOLDER__` tokens for every cluster-specific
 value; they are valid YAML only after substitution.
 
+This phase adds a **Kustomize tree** alongside the flat set: `deploy/k8s/base/` +
+`deploy/k8s/overlays/<env>/` (with opt-in `deploy/k8s/components/`); the rendering
+entrypoint is the **overlay** — `deploy/README.md` is the how-to of record. The flat
+manifests above stay the documented substitution flow (§3.1–§3.3) until the migration
+completes.
+
 ### 3.1 Placeholder table (canonical)
 
 Every cluster-specific value in `deploy/k8s/` is a `__UPPER_SNAKE_PLACEHOLDER__` token
@@ -104,6 +110,14 @@ fail until substitution; gate P5 checks the **substituted** copy with
 # after substituting the tokens (scratch copy):
 kubectl apply --dry-run=client -f deploy/k8s/   # gate command 11
 kubectl apply -f deploy/k8s/
+```
+
+Kustomize entrypoint (added this phase; environment values, the out-of-band
+Secrets, and image pinning for it are documented in [deploy/README.md](deploy/README.md)):
+
+```sh
+kubectl kustomize deploy/k8s/overlays/prod   # render the full environment
+kubectl apply -k deploy/k8s/overlays/prod
 ```
 
 The MVP has **no image publishing or CD pipeline** (OOS-22): CI builds and tests only. For a
@@ -218,7 +232,8 @@ The Deployment runs **1 replica** with a PodDisruptionBudget of **`maxUnavailabl
 - Audit history is **unaffected** by drains, restarts, or rollouts: events live in the log
   pipeline (append-only, §5) and never participate in rollback. The deployment rollback is
   `kubectl rollout undo deployment/autopen -n <namespace>` + re-apply the prior manifest
-  revision (gate P5 rollback).
+  revision (gate P5 rollback) — or, for the Kustomize flow, re-apply the overlay with the
+  previous image `newTag` (`deploy/README.md` §4).
 
 ## 8. Accepted risks and limits
 
