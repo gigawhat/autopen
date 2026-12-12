@@ -1,0 +1,13 @@
+# JSON6902 (RFC 6902) patch: point the staging Ingress at the staging hostname
+# and the staging TLS issuer. The five-path Exact allowlist (A-47) and the
+# in-cluster-only ops paths are PRESERVED — only the host/issuer change.
+# (`/` inside the annotation key is escaped as ~1 per RFC 6901.)
+- op: replace
+  path: /spec/rules/0/host
+  value: autopen-staging.example.com
+- op: replace
+  path: /spec/tls/0/hosts/0
+  value: autopen-staging.example.com
+- op: replace
+  path: /metadata/annotations/cert-manager.io~1cluster-issuer
+  value: letsencrypt-staging
