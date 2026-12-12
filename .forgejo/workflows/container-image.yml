@@ -135,6 +135,50 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      # TEMPORARY (C12 t_38eed5e3): runner diagnostics — removed once the
+      # dry-run validates. Captures the job container's tool/daemon/network
+      # state as an artifact, because run logs are not readable by
+      # non-admin tokens.
+      - name: "Diagnostics (temporary — capture runner state)"
+        continue-on-error: true
+        run: |
+          {
+            echo "=== diagnostics $(date -u +%FT%TZ) host=$(hostname) arch=$(uname -m) ==="
+            for t in docker git curl jq tar sha256sum base64 head tr date printf openssl; do
+              echo "tool $t = $(command -v "$t" 2>/dev/null || echo MISSING)"
+            done
+            echo "env docker host var: ${!DOCKER*}"
+            echo "--- docker version (client+server):"
+            docker version 2>&1 | head -25 || true
+            echo "--- docker info (head):"
+            docker info 2>&1 | head -35 || true
+            echo "--- docker buildx version:"
+            docker buildx version 2>&1 || true
+            echo "--- docker buildx ls:"
+            docker buildx ls 2>&1 | head -10 || true
+            echo "--- jq version:"
+            jq --version 2>&1 || true
+            echo "--- /proc/1/cgroup:"
+            cat /proc/1/cgroup 2>/dev/null || true
+            echo "--- /var/run/docker.sock:"
+            ls -la /var/run/docker.sock 2>&1 || true
+            echo "--- github release reachability: $(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 https://github.com 2>&1 || echo fail)"
+            echo "--- ghcr.io v2 reachability: $(curl -sS -o /dev/null -w '%{http_code}' --max-time 10 https://ghcr.io/v2/ 2>&1 || echo fail)"
+            echo "--- go version: $(go version 2>&1 || echo absent)"
+            echo "--- git version: $(git --version 2>&1 || echo absent)"
+            echo "=== end ==="
+          } > "$GITHUB_WORKSPACE/runner-diagnostics.txt" 2>&1 || true
+          cat "$GITHUB_WORKSPACE/runner-diagnostics.txt" 2>/dev/null || true
+
+      - name: "Upload diagnostics (temporary)"
+        if: always()
+        continue-on-error: true
+        uses: forgejo/upload-artifact@v4
+        with:
+          name: runner-diagnostics
+          path: runner-diagnostics.txt
+          if-no-files-found: ignore
+
       - name: Preflight (docker client + daemon + jq)
         run: |
           set -euo pipefail
