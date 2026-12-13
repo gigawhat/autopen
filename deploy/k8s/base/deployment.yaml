@@ -2,7 +2,6 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: autopen
-  namespace: __NAMESPACE__
 spec:
   # The in-memory rate limiter is exact only at 1 replica (REQ-1, OOS-13).
   replicas: 1
@@ -27,8 +26,11 @@ spec:
       containers:
         - name: autopen
           image: __REGISTRY__/__IMAGE__
-          # No image publishing in the MVP (OOS-22): local/kind clusters get the
-          # image via `kind load`, so a pull must not be required.
+          # Published to ghcr.io/gigawhat/autopen by
+          # .forgejo/workflows/container-image.yml (push to main); the base keeps
+          # the untagged token — the prod overlay resolves name + tag (D9′).
+          # Local/kind clusters get the image via `kind load`, so a pull must
+          # not be required.
           imagePullPolicy: IfNotPresent
           ports:
             - name: http

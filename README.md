@@ -38,9 +38,10 @@ submit→approval < 10 s (KPI 2), zero approvals for non-writers (KPI 3).
    Read & Write + Metadata Read; user scope `read:user`) and install it on your repositories —
    full steps in [docs/runbook.md](docs/runbook.md), §1–2. Only repos where the App is
    installed are in scope.
-2. **Deploy the service.** Build the image, substitute the `__UPPER_SNAKE_PLACEHOLDER__`
-   tokens in `deploy/k8s/` (the placeholder table is in the runbook's deployment section), and
-   `kubectl apply`. TLS is required end to end (`Secure` cookies).
+2. **Deploy the service.** Render the environment from the Kustomize overlay
+   (`kubectl kustomize deploy/k8s/overlays/prod`), substitute the `__UPPER_SNAKE_PLACEHOLDER__`
+   tokens in the rendered stream (the placeholder table is in the runbook's deployment section),
+   and `kubectl apply` the result. TLS is required end to end (`Secure` cookies).
 3. **Break the glass.** Open the web UI, sign in with GitHub, paste the PR URL and reason,
    submit. On success you get a link to the review the App created; a denial shows the
    machine-readable code and a human message.
@@ -61,6 +62,16 @@ golangci-lint run   # lint
 
 `make check` runs the full set (build, vet, lint, `-race` tests, gofmt). The `Makefile` is a
 convenience wrapper; the command set in `docs/PLAN.md` §Verification Strategy is the gate.
+
+K8s manifests validate through the **same entrypoint locally and in CI** (no cluster
+required; `kustomize`, `kubeconform`, `yq` and `jq` on `PATH` — e.g. via homebrew, at the
+pinned versions in [docs/k8s-validation.md](docs/k8s-validation.md) §2):
+
+```sh
+scripts/validate-k8s.sh            # render every overlay + schema (-strict) + policy; exit 0 = green
+make validate-k8s                  # the same entrypoint via the Makefile
+scripts/parity-diff.sh test/k8s-baseline/base.yaml deploy/k8s/base   # migration parity
+```
 
 ## Dependencies
 

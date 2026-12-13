@@ -1,0 +1,14 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+# The base renders exactly the current seven files (design note §3.2, ruling t_a806808d):
+# the namespace: directive replaces the per-file fields (D2); it touches only namespaced
+# objects (the Namespace object is cluster-scoped — D3). No transformers in the base (D10).
+resources:
+  - namespace.yaml
+  - configmap.yaml
+  - secret.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+  - pdb.yaml
+namespace: __NAMESPACE__

@@ -62,10 +62,17 @@ autopen is a **new standalone GitHub App** (PRD decision D4) — one App per env
 
 ## 3. Kubernetes deployment
 
-The MVP ships **7 plain-YAML manifests** in `deploy/k8s/` plus a multi-stage `Dockerfile`
+The deployment artifacts are a **Kustomize tree** in `deploy/k8s/` — the MVP's 7
+manifests as the token-faithful base (`deploy/k8s/base/`) plus the environment overlay
+(`deploy/k8s/overlays/prod/`) — and a multi-stage `Dockerfile`
 (`golang:1.27` → `gcr.io/distroless/static-debian12:nonroot`, `CGO_ENABLED=0`, port 8080;
-A-29). The manifests carry `__UPPER_SNAKE_PLACEHOLDER__` tokens for every cluster-specific
-value; they are valid YAML only after substitution.
+A-29). The manifests carry `__UPPER_SNAKE_PLACEHOLDER__` tokens for every
+cluster-specific value; the render is valid YAML only after substitution.
+
+The flat top-level copies of the 7 manifests are removed with the migration:
+`deploy/k8s/` contains exactly `base/` and `overlays/`. The rendering entrypoint is the
+**overlay** — `deploy/README.md` is the how-to of record, and the single documented
+deploy flow is render → substitute → apply (§3.1–§3.3).
 
 ### 3.1 Placeholder table (canonical)
 
@@ -76,15 +83,16 @@ contract: "each documented once in `docs/runbook.md`"):
 | Value | Token(s) in manifests | Appears in | Example |
 |---|---|---|---|
 | k8s namespace | `__NAMESPACE__` | all 7 manifests | `autopen` |
-| Container registry / image | `__REGISTRY__`, `__IMAGE__` | `deployment.yaml` (`image:`) | `ghcr.io/gigawhat` / `autopen:0.1.0` |
+| Container image | `__IMAGETAG__` | the prod render's `deployment.yaml` `image:` line — the base's `__REGISTRY__/__IMAGE__` resolves to `ghcr.io/gigawhat/autopen` via the overlay `images:` transformer | the release's immutable `sha-<shortsha>` tag, quoted (D12) |
 | Public hostname (TLS) | `__HOSTNAME__` | `ingress.yaml` | `autopen.example.com` |
 | TLS issuer | `__TLS_ISSUER__` | `ingress.yaml` | `letsencrypt-prod` |
 | Ingress class | `__INGRESS_CLASS__` | `ingress.yaml` | `ingress-nginx` |
 
-Substitute every token in a scratch copy before applying (`envsubst`, or by hand). The
-committed files keep the tokens, so `kubectl apply` on the unmodified files is expected to
-fail until substitution; gate P5 checks the **substituted** copy with
-`kubectl apply --dry-run=client`.
+Render the overlay first, then substitute every token in the rendered stream
+(`envsubst`, or by hand; values that could parse as non-strings stay QUOTED — the render
+emits them unquoted, D12). The committed files keep the tokens, so `kubectl apply` on an
+unmodified render is expected to fail until substitution; gate P5 checks the
+**substituted** copy with `kubectl apply --dry-run=client`.
 
 ### 3.2 The 7 manifests (pinned contents)
 
@@ -101,14 +109,34 @@ fail until substitution; gate P5 checks the **substituted** copy with
 ### 3.3 Apply and image delivery
 
 ```sh
-# after substituting the tokens (scratch copy):
-kubectl apply --dry-run=client -f deploy/k8s/   # gate command 11
-kubectl apply -f deploy/k8s/
+# 1. Render the environment (the overlay is the entrypoint):
+kubectl kustomize deploy/k8s/overlays/prod > /tmp/autopen.rendered.yaml
+
+# 2. Substitute every token in the rendered stream (the §3.1 table — `envsubst` or by
+#    hand; values that could parse as non-strings stay QUOTED, D12): __NAMESPACE__,
+#    __GITHUB_APP_ID__, __GITHUB_CLIENT_ID__, the 3 Secret values (§3.4),
+#    __TLS_ISSUER__, __INGRESS_CLASS__, __HOSTNAME__, __IMAGETAG__
+
+# 3. Apply the substituted stream (gate command 11 = the dry-run of the substituted
+#    copy):
+kubectl apply --dry-run=client -f /tmp/autopen.substituted.yaml
+kubectl apply -f /tmp/autopen.substituted.yaml
 ```
 
-The MVP has **no image publishing or CD pipeline** (OOS-22): CI builds and tests only. For a
-local or kind cluster: `docker build -t autopen:dev .` (gate command 10), load the image into
-the cluster (e.g. `kind load docker-image`), and set `__REGISTRY__`/`__IMAGE__` to match.
+The no-substitute form `kubectl apply -k deploy/k8s/overlays/prod` is **validation-only**
+while any token remains: it would apply literal `__TOKEN__` values (the secret values
+never materialize in git).
+
+The MVP has **no CD pipeline** (OOS-22); image publishing now runs in
+`.forgejo/workflows/container-image.yml` (build → publish `ghcr.io/gigawhat/autopen` on
+merge to `main`), and deploys stay the render → substitute → apply flow above. For a
+local or kind cluster: build the image (gate command 10, `docker build -t autopen:dev .`),
+tag it `local/app:dev`, load it into the cluster (e.g. `kind load docker-image`), and set
+the rendered `image:` line to `"local/app:dev"` in place of
+`ghcr.io/gigawhat/autopen:__IMAGETAG__` (the kind flow, design note D9).
+
+Environment values, the out-of-band Secrets, and image pinning for all of this are
+documented in [deploy/README.md](deploy/README.md).
 
 TLS is mandatory end to end: the session and OAuth-state cookies are `Secure` (REQ-36, A-42),
 so `__HOSTNAME__` must resolve to the Ingress with a valid certificate from `__TLS_ISSUER__`,
@@ -218,7 +246,8 @@ The Deployment runs **1 replica** with a PodDisruptionBudget of **`maxUnavailabl
 - Audit history is **unaffected** by drains, restarts, or rollouts: events live in the log
   pipeline (append-only, §5) and never participate in rollback. The deployment rollback is
   `kubectl rollout undo deployment/autopen -n <namespace>` + re-apply the prior manifest
-  revision (gate P5 rollback).
+  revision (gate P5 rollback) — or, for the Kustomize flow, re-apply the rendered stream
+  with the previous release's `__IMAGETAG__` value (`deploy/README.md` §4).
 
 ## 8. Accepted risks and limits
 

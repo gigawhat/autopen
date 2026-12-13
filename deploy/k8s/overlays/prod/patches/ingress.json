@@ -1,0 +1,6 @@
+[
+  { "op": "replace", "path": "/metadata/annotations/cert-manager.io~1cluster-issuer", "value": "__TLS_ISSUER__" },
+  { "op": "replace", "path": "/spec/ingressClassName", "value": "__INGRESS_CLASS__" },
+  { "op": "replace", "path": "/spec/tls/0/hosts/0", "value": "__HOSTNAME__" },
+  { "op": "replace", "path": "/spec/rules/0/host", "value": "__HOSTNAME__" }
+]

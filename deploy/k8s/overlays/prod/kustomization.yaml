@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+# One environment exists (§2). Today a token (out-of-band substituted per runbook
+# §3.1); a real namespace goes here when known — single edit point, base untouched.
+namespace: __NAMESPACE__
+patches:
+  - path: patches/namespace.yaml   # strategic-merge: self-identifies via kind+name
+  - path: patches/ingress.json     # JSON 6902 requires an explicit target (D8/R2)
+    target:
+      kind: Ingress
+      name: autopen
+# Canonical image name + per-release pin enter HERE, never in the base (ruling
+# t_a806808d D9′; verified against the frozen C14 scripts). newTag is substituted
+# out-of-band with the release's sha-<shortsha> like every other token (D6/D12).
+images:
+  - name: __REGISTRY__/__IMAGE__
+    newName: ghcr.io/gigawhat/autopen
+    newTag: __IMAGETAG__
