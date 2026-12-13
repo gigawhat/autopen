@@ -66,7 +66,7 @@ docker run --rm golang:1.27@sha256:<digest> go version
 
 - **Runtime must stay distroless-static (or equivalent no-shell):** the app
   needs no libc (CGO off), no shell, and no writable paths
-  (`readOnlyRootFilesystem: true` in `deploy/k8s/deployment.yaml`).
+  (`readOnlyRootFilesystem: true` in `deploy/k8s/base/deployment.yaml`).
 - **`nonroot` must remain 65532:65532**, or the `USER` line and the k8s
   `runAsUser`/`runAsGroup` values change together in the same review.
 - No `latest`-tag bases: every `FROM` needs a concrete tag **and** a digest.

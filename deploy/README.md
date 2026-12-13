@@ -10,16 +10,11 @@ The tree is:
 deploy/
 ├── README.md                  ← you are here
 └── k8s/
-    ├── namespace.yaml  configmap.yaml  secret.yaml  deployment.yaml
-    │   service.yaml  ingress.yaml  pdb.yaml
-    │                       ← the MVP's seven flat sed-template manifests (runbook
-    │                         §3.1): kept for that substitution flow; they are NOT
-    │                         part of the kustomize render below
     ├── base/
     │   ├── kustomization.yaml ← the seven resources + the namespace: directive that
     │   │                        replaces the per-file fields; tokens, no transformers
     │   └── namespace.yaml  configmap.yaml  secret.yaml  deployment.yaml
-    │       service.yaml  ingress.yaml  pdb.yaml   ← the seven flat files per §3.4
+    │       service.yaml  ingress.yaml  pdb.yaml
     └── overlays/
         └── prod/              ← the only overlay (one environment exists; adding
             ├── kustomization.yaml   one is a scope decision, not a kustomize detail)
@@ -161,11 +156,11 @@ invalid value (C2 contract; the table of record is `docs/runbook.md` §3.4).
 
 All are injected via the container's `envFrom` (ConfigMap + Secret refs).
 
-## 7. The seven flat manifests (legacy flow)
+## 7. The legacy flat-manifest flow (retired by the kustomize migration)
 
-`deploy/k8s/{namespace,configmap,secret,deployment,service,ingress,pdb}.yaml`
-are the MVP's plain-YAML set with `__UPPER_SNAKE_PLACEHOLDER__` tokens (runbook
-§3.1), applied via token substitution (`envsubst` or by hand) — not via
-kustomize. They are the pre-existing artifacts of the MVP's deploy flow, and
-they are kept for it; the kustomize tree above is this phase's rendering
-entrypoint. Do not mix the two flows for one deployment.
+The seven flat manifests `deploy/k8s/{namespace,configmap,secret,deployment,service,ingress,pdb}.yaml`
+were **removed** by the kustomize migration — they no longer exist in this
+tree. The substitution flow that used them now runs against the *rendered
+kustomize stream* (runbook §3.3): `kubectl kustomize deploy/k8s/overlays/prod`
+→ substitute the `__TOKEN__`s in the rendered output → `kubectl apply` the
+substituted stream (see §2 above).
