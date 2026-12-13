@@ -18,7 +18,7 @@
 #
 # Runtime: static Go binary (CGO_ENABLED=0) on distroless-static,
 # UID/GID 65532:65532 (the distroless nonroot user; matches the runAsUser in
-# deploy/k8s/deployment.yaml). Listens on :8080 (config ADDR default), logs
+# deploy/k8s/base/deployment.yaml). Listens on :8080 (config ADDR default), logs
 # JSON to stdout. Health probes: GET /healthz (liveness) and GET /readyz
 # (readiness) on 8080 — reachable in-cluster only, no ingress rule (A-47).
 # distroless ships no shell, so there is deliberately no Docker HEALTHCHECK:
