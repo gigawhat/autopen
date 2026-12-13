@@ -1,6 +1,7 @@
 # autopen — production container image (PLAN.md C10, A-29).
 #
-# Canonical image reference: ghcr.io/gigawhat/autopen — lowercased org/repo,
+# Canonical image reference: forgejo.tailf3731.ts.net/gigawhat/autopen — the
+# repo's own container registry on the Forgejo instance; lowercased org/repo,
 # the single name the publish workflow and the deploy manifests must use.
 # Tag contract: sha-<shortsha> (immutable) plus latest on main. See
 # docs/notes/container-image.md for the full handoff (port, entrypoint,

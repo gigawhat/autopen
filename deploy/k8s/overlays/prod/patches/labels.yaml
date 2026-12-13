@@ -1,0 +1,75 @@
+# Strategic-merge patches (each document self-identifies via kind+name, R2):
+# the standard `app: autopen` label on every object the base renders but does
+# not yet label, re-landed post-merge by ruling t_a806808d item R-6 (card
+# t_cc52d873).
+#
+# Selector-freeze compliance (R5/D5): metadata labels only — no
+# `commonLabels` transformer (that would mutate the frozen
+# `spec.selector.matchLabels`), no `namePrefix`/`nameSuffix`, and no selector
+# selector or name change on any object. The label lands per object, never via a
+# transformer. The ServiceAccount is labelled in its own file; the Deployment's
+# pod template is already labelled in the base (its `spec.selector` therefore
+# stays frozen and untouched — only the object-level metadata label is added).
+#
+# Effect: purely additive metadata — `kubectl get all -l app=autopen` lists
+# the whole app; no selector, routing, or behavior change (A-47 ingress
+# allowlist untouched).
+#
+# Namespace: cluster-scoped — the `namespace:` directive does not name it, so
+# the patch self-identifies by the token name the base carries (the same
+# mechanism patches/namespace.yaml uses).
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: __NAMESPACE__
+  labels:
+    app: autopen
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: autopen
+  namespace: __NAMESPACE__
+  labels:
+    app: autopen
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: autopen
+  namespace: __NAMESPACE__
+  labels:
+    app: autopen
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: autopen
+  namespace: __NAMESPACE__
+  labels:
+    app: autopen
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: autopen
+  namespace: __NAMESPACE__
+  labels:
+    app: autopen
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: autopen
+  namespace: __NAMESPACE__
+  labels:
+    app: autopen
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: autopen
+  namespace: __NAMESPACE__
+  labels:
+    app: autopen

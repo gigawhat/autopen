@@ -3,12 +3,16 @@
 # GitHub Actions: file is .forgejo/workflows/, auth is a CI-scoped secret,
 # no GITHUB_TOKEN exists on this host, C2's 13-var contract is untouched).
 #
-# Goal: every merge to main produces a deployable, traceable image on GHCR;
-# PRs and manual dispatches build + scan + smoke-test and never push.
+# Goal: every merge to main produces a deployable, traceable image on this
+# instance's container registry (forgejo.tailf3731.ts.net); PRs and manual
+# dispatches build + scan + smoke-test and never push.
 #
 # Image contract (single source of truth: docs/notes/container-image.md —
 # the C10 handoff):
-#   * reference: ghcr.io/gigawhat/autopen (lowercased org/repo)
+#   * reference: forgejo.tailf3731.ts.net/gigawhat/autopen — lowercased
+#     org/repo under this instance's container registry (the registry that
+#     hosts the repo; the original GHCR target was never actually published —
+#     the first post-merge main run of 2026-12-12 failed at the GHCR login)
 #   * tags:      sha-<shortsha> (immutable, every merge) + latest (main only);
 #                PR builds are tagged pr-<n> locally (never pushed)
 #   * build args: VERSION / GIT_SHA / BUILD_DATE -> OCI labels (the Dockerfile)
@@ -16,22 +20,29 @@
 #                probes GET /healthz + GET /readyz
 #
 # Registry & repository settings (PLAN collision rule 9: documented here,
-# NOT appended to deploy/README.md — its single writer this phase is
-# t_70f9e104):
-#   * The GHCR package ghcr.io/gigawhat/autopen is created on the first push
-#     and must stay PRIVATE (it matches the deploy tree's out-of-band
-#     ghcr-pull pull-secret design, deploy/README.md §Secrets).
-#   * REQUIRED repo CI secret REGISTRY_TOKEN — a GitHub token with
-#     read:packages + write:packages for the package (a classic PAT of a user
-#     with access to the repo, or a GitHub App token). Used only for
-#     `docker login ghcr.io`; it is never an application env var and never
+# NOT appended to deploy/README.md):
+#   * The image publishes to THIS instance's container registry —
+#     forgejo.tailf3731.ts.net/gigawhat/autopen — the registry that hosts the
+#     repo, the proven sibling pattern (knaive/knaive-ui
+#     .forgejo/workflows/container-image.yaml on this same runner). The
+#     package is created on the first push and stays PRIVATE with the repo;
+#     pulls require credentials (the prod overlay's registry pull secret —
+#     deploy/README.md §Secrets).
+#   * REQUIRED repo CI secret REGISTRY_TOKEN — a Forgejo token of a user with
+#     package access to the repo: the repo OWNER (gigawhat) or an instance
+#     admin — the same mechanism the knaive-ui pipeline on this runner uses.
+#     VERIFIED from this instance: the bot-platform-engineer token (a repo
+#     write collaborator) authenticates fine (docker login succeeds,
+#     /v2/token issues a bearer) but the registry answers reqPackageAccess
+#     (HTTP 401) to every package endpoint — do NOT use the bot's token.
+#     The token is used only for `docker login
+#     forgejo.tailf3731.ts.net`, is never an application env var, and never
 #     reaches a PR run. Until it exists, main runs fail loudly at the login
 #     step (deliberate: a merge must produce an image, not silently skip
-#     publication). Configure it BEFORE the consolidated PR (t_e4c740aa)
-#     merges.
-#   * OPTIONAL repo variable REGISTRY_USERNAME — the token owner's GitHub
-#     login (falls back to github.actor; GHCR keys on the token, the
-#     username is cosmetic for a PAT).
+#     publication).
+#   * OPTIONAL repo variable REGISTRY_USERNAME — the token owner's Forgejo
+#     login (falls back to github.actor; the registry keys on the token, the
+#     username is cosmetic).
 #
 # Runner (probe-verified for this instance: knaive/knaive deploy/RUNNER-ENV.md
 # U2-U5; the same bertha self-hosted runner this repo's ci.yml runs on):
@@ -116,7 +127,8 @@ on:
   workflow_dispatch: # manual dry run: build + scan + smoke, never publish
 
 # The task token is read-only; registry auth comes exclusively from the
-# REGISTRY_TOKEN secret (a GitHub token) — PLAN t_13738290.
+# REGISTRY_TOKEN secret (a Forgejo token of an authorized user) — PLAN
+# t_13738290.
 permissions: {}
 
 concurrency:
@@ -127,7 +139,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  REGISTRY: ghcr.io
+  REGISTRY: forgejo.tailf3731.ts.net # this instance's container registry (see header)
   SYFT_VERSION: v1.57.2
   # sha256 of https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_amd64.tar.gz
   SYFT_SHA256: ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b
@@ -270,7 +282,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
           echo "Image: $image | tags: $tags | VERSION=$version"
 
-      - name: Log in to ghcr.io
+      - name: Log in to the Forgejo container registry
         # push events only: the sole push trigger is main. Dispatch and PR
         # runs never touch registry credentials — the REGISTRY_TOKEN secret
         # must exist before the consolidated PR merges (see header).
@@ -281,11 +293,11 @@ jobs:
         run: |
           set -euo pipefail
           if [ -z "$TOKEN" ]; then
-            echo "::error::repo CI secret REGISTRY_TOKEN is not configured — set a GitHub token with read:packages + write:packages for gigawhat/autopen (Settings → Actions → Secrets). Until then merges build + smoke-test but cannot publish."
+            echo "::error::repo CI secret REGISTRY_TOKEN is not configured — set a Forgejo token of a user with package access to gigawhat/autopen (the repo owner or an instance admin — NOT the bot's token: it authenticates but the registry denies it with reqPackageAccess; Settings → Actions → Secrets). Until then merges build + smoke-test but cannot publish."
             exit 1
           fi
           if ! printf '%s' "$TOKEN" | docker login "$REGISTRY" --username "$REGISTRY_USER" --password-stdin; then
-            echo "::error::docker login to $REGISTRY failed — REGISTRY_TOKEN must be a GitHub token able to write the package; if the login user differs from $REGISTRY_USER, set vars.REGISTRY_USERNAME"
+            echo "::error::docker login to $REGISTRY failed — REGISTRY_TOKEN must be a Forgejo token of a user with package access to the repo (owner or instance admin — the bot's token cannot: verified reqPackageAccess 401); if the login user differs from $REGISTRY_USER, set vars.REGISTRY_USERNAME"
             exit 1
           fi
 
@@ -523,7 +535,7 @@ jobs:
               echo "kubectl apply -f /tmp/autopen.rendered.yaml"
               echo '```'
               echo ""
-              echo "Verify the image (private package — \`docker login $REGISTRY\` first, see the ghcr-pull secret in deploy/README.md §Secrets):"
+              echo "Verify the image (private package — \`docker login $REGISTRY\` first; pull credentials per deploy/README.md §Secrets):"
               echo '```'
               echo "docker buildx imagetools inspect ${IMAGE}@${IMAGE_DIGEST}"
               echo '```'

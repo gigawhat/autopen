@@ -1,0 +1,49 @@
+# Strategic-merge patch (self-identifies via kind+name, R2): the probe timing
+# parameters + startup probe, values verbatim from the removed C10 tree
+# (98fd3d5 deploy/k8s/base/deployment.yaml), re-landed post-merge by ruling
+# t_a806808d item R-6 (card t_cc52d873).
+#
+# Why each (full justification in the PR body):
+#   startupProbe  /healthz, failureThreshold 30 x 2 s = a 60 s window before
+#                 liveness may kill the pod — protects a slow cold start
+#                 (image extraction, first-request initialization) from a
+#                 crash loop; a fast start succeeds the first probe, so a
+#                 healthy pod is unaffected.
+#   liveness      initialDelay 5 s / period 10 s — documents the probe cadence
+#                 explicitly (defaults are 0/10 s); with a startupProbe the
+#                 delay is redundant-but-harmless (liveness only arms after
+#                 startup succeeds).
+#   readiness     initialDelay 3 s / period 5 s — the pod leaves the Service's
+#                 endpoint list at most 5 s after a bad state instead of 10 s,
+#                 which tightens the readiness hand-off the single-replica
+#                 zero-downtime rollout (strategy.yaml) depends on.
+# The base's probe paths (/healthz, /readyz) are unchanged; only timing is
+# added and the startup probe introduced.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: autopen
+spec:
+  template:
+    spec:
+      containers:
+        - name: autopen
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 5
+          startupProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            # Generous startup window before liveness is allowed to kill the pod.
+            failureThreshold: 30
+            periodSeconds: 2

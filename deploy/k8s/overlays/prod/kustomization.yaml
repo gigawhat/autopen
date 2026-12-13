@@ -2,6 +2,11 @@ apiVersion: kustomize.config.k8s.io/v1beta1
 kind: Kustomization
 resources:
   - ../../base
+  # Post-merge hardening (ruling t_a806808d R-6, card t_cc52d873): the named
+  # pod identity. A new object — additions are the one shape the frozen-base
+  # contract allows; it is not referenced by the base (which stays
+  # token-faithful), only by the deployment-serviceaccount.yaml patch below.
+  - serviceaccount.yaml
 # One environment exists (§2). Today a token (out-of-band substituted per runbook
 # §3.1); a real namespace goes here when known — single edit point, base untouched.
 namespace: __NAMESPACE__
@@ -11,10 +16,20 @@ patches:
     target:
       kind: Ingress
       name: autopen
+  # Post-merge hardening (ruling t_a806808d R-6, card t_cc52d873) — all
+  # strategic-merge, each self-identifies via kind+name (R2); the base is
+  # untouched (D5/R5: no commonLabels/namePrefix, selectors stay frozen).
+  - path: patches/deployment-serviceaccount.yaml  # spec.template.spec.serviceAccountName
+  - path: patches/image-pull-secret.yaml          # private-registry pull (kind-safe)
+  - path: patches/probes.yaml                     # startup probe + liveness/readiness timing
+  - path: patches/strategy.yaml                   # RollingUpdate maxSurge 1 / maxUnavailable 0
+  - path: patches/labels.yaml                     # standard app label, per object
 # Canonical image name + per-release pin enter HERE, never in the base (ruling
 # t_a806808d D9′; verified against the frozen C14 scripts). newTag is substituted
 # out-of-band with the release's sha-<shortsha> like every other token (D6/D12).
+# The registry is this instance's container registry — the single source of
+# truth for the canonical name is docs/notes/container-image.md.
 images:
   - name: __REGISTRY__/__IMAGE__
-    newName: ghcr.io/gigawhat/autopen
+    newName: forgejo.tailf3731.ts.net/gigawhat/autopen
     newTag: __IMAGETAG__

@@ -161,10 +161,19 @@ Any difference ⇒ **a behavior change slipped into the migration** (exit 1, dif
 printed). Verified: the MVP base render is byte-identical to the baseline after
 canonicalization, and a `matchLabels` change produces a non-empty diff (§8).
 
-**Lifecycle.** The baseline is a **migration-only** fixture. Once the merged
-Kustomize layout has passed parity in CI, `test/k8s-baseline/` is archived into the
-release notes / removed in a follow-up — it is not a permanent test fixture.
-(O-4: `test/k8s-baseline/*` is C14-mapped, so its removal is in-card.)
+**Lifecycle.** The baseline is a **migration-only** fixture — it is not a
+permanent test fixture. It was **archived** (deleted) once the merged Kustomize
+layout passed parity in CI: PR #5 landed on `main` (`f4398f4`) and the
+`validate-k8s-manifests` parity step ran green on the merged layout (independent
+review `t_c95d53df` confirmed baseline↔base parity rc=0, 100% byte-identical
+after canonicalization). With the baseline absent, the CI parity step takes its
+documented no-op path — it prints
+`test/k8s-baseline/base.yaml absent (post-migration archive) — parity check
+skipped` and the job passes without parity — so the gate still enforces render,
+schema, and policy on every merge. (O-4: `test/k8s-baseline/*` is C14-mapped, so
+its removal is in-card; no File Ownership Map change is needed.) Future
+environments still capture their own `test/k8s-baseline/<env>.yaml` at the moment
+they migrate, per the baseline-capture rule above.
 
 ## 6. Failure ergonomics
 
@@ -227,5 +236,5 @@ The gate is therefore **achievable on day one** (green on the current MVP) and
 | `scripts/render-k8s.sh`       | render one overlay/dir to multi-doc YAML                   |
 | `scripts/validate-k8s.sh`     | **entrypoint** (render+schema+policy, exit 0/1/2)          |
 | `scripts/parity-diff.sh`      | render-parity regression check                             |
-| `test/k8s-baseline/base.yaml` | captured pre-migration manifest set (migration-only)       |
+| `test/k8s-baseline/base.yaml` | ~~captured pre-migration manifest set (migration-only)~~ — archived post-migration (§5); the row is retained as the O-4 mapping record for the deletion |
 | `docs/k8s-validation.md`      | this document                                              |

@@ -1,0 +1,4 @@
+# hadolint configuration for autopen Dockerfile (PLAN.md C10).
+# Governs static analysis of the Dockerfile.
+failure-threshold: warning
+no-fail: false

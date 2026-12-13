@@ -9,8 +9,12 @@
 
 ## Image reference — single source of truth
 
-- **`ghcr.io/gigawhat/autopen`** — lowercased org/repo. Every consumer (publish
-  workflow, deploy manifests, docs) must use exactly this name.
+- **`forgejo.tailf3731.ts.net/gigawhat/autopen`** — lowercased org/repo under
+  this instance's container registry (the registry that hosts the repo; the
+  original GHCR target was never actually published — the first post-merge main
+  run of 2026-12-12 failed at the GHCR login and no image landed there).
+  Every consumer (publish workflow, deploy manifests, docs) must use exactly
+  this name.
 - **Tags:** `sha-<shortsha>` (immutable, every merge to main) plus `latest`
   (default branch only). The tag contract belongs to the publish workflow;
   this document and the Dockerfile header record it so the three stay aligned.

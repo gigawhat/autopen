@@ -1,0 +1,19 @@
+# Strategic-merge patch (self-identifies via kind+name, R2): explicit rollout
+# strategy, values verbatim from the removed C10 tree (98fd3d5), re-landed
+# post-merge by ruling t_a806808d item R-6 (card t_cc52d873).
+#
+# With the 1-replica contract (R6: `replicas: 1` in the base — untouched),
+# the cluster default (25%/25%) already resolves to surge 1 / unavailable 0,
+# so this makes the zero-downtime intent explicit and keeps it safe if the
+# default percentages ever change: the new pod must be ready before the old
+# one is terminated, and no second replica is ever required.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: autopen
+spec:
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 1
+      maxUnavailable: 0

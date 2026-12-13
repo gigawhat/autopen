@@ -1,8 +1,9 @@
 # autopen — Kubernetes deployment
 
 This directory holds the deploy-ready Kubernetes artifacts for the published
-`ghcr.io/gigawhat/autopen` image, rendered with **Kustomize** (this phase's
-rendering entrypoint — there is no Helm chart; OOS-21).
+`forgejo.tailf3731.ts.net/gigawhat/autopen` image (this instance's container
+registry), rendered with **Kustomize** (this phase's rendering entrypoint —
+there is no Helm chart; OOS-21).
 
 The tree is:
 
@@ -18,7 +19,11 @@ deploy/
     └── overlays/
         └── prod/              ← the only overlay (one environment exists; adding
             ├── kustomization.yaml   one is a scope decision, not a kustomize detail)
-            └── patches/namespace.yaml  patches/ingress.json
+            ├── serviceaccount.yaml  ← the named pod identity (post-merge hardening)
+            └── patches/             ← namespace.yaml, ingress.json, and the five
+                                        post-merge hardening patches: the Deployment
+                                        serviceaccount binding, the pull secret, probe
+                                        timing, rollout strategy, standard labels
 ```
 
 - **`base/`** is a *template*, never a deployable unit: it renders the seven
@@ -37,8 +42,10 @@ deploy/
 # Inspect the base (7 resources, all token values):
 kubectl kustomize deploy/k8s/base
 
-# Inspect the deployable environment (7 resources; the image line is now
-# ghcr.io/gigawhat/autopen:__IMAGETAG__ — the only difference vs the base):
+# Inspect the deployable environment (8 resources — the base seven plus the
+# ServiceAccount `autopen`; vs the base the image line is now
+# forgejo.tailf3731.ts.net/gigawhat/autopen:__IMAGETAG__ plus the §5 overlay
+# hardening):
 kubectl kustomize deploy/k8s/overlays/prod
 
 # Schema-validate the rendered stream (kubeconform, -strict):
@@ -74,9 +81,11 @@ kubectl apply -f /tmp/autopen.substituted.yaml
 kubectl -n <namespace> rollout status deployment/autopen
 ```
 
-The rendered stream already contains the Namespace object and the Secret
-`autopen` (its values substituted in step 2) — nothing else to pre-create. If
-the GHCR package is private, create the pull secret from §5 first.
+The rendered stream already contains the Namespace object, the ServiceAccount
+`autopen`, and the Secret `autopen` (its values substituted in step 2). If
+the registry package is private — it is, and the Deployment's pod spec
+references the pull secret via `imagePullSecrets` — create the
+`registry-pull` secret in the namespace from §5 before the first apply.
 
 ## 3. Pinning an image (the `__IMAGETAG__` substitution)
 
@@ -87,11 +96,12 @@ the canonical image:
 # deploy/k8s/overlays/prod/kustomization.yaml
 images:
   - name: __REGISTRY__/__IMAGE__
-    newName: ghcr.io/gigawhat/autopen
+    newName: forgejo.tailf3731.ts.net/gigawhat/autopen
     newTag: __IMAGETAG__
 ```
 
-so the rendered image line is `ghcr.io/gigawhat/autopen:__IMAGETAG__`. To roll
+so the rendered image line is `forgejo.tailf3731.ts.net/gigawhat/autopen:
+__IMAGETAG__`. To roll
 a specific release, substitute `__IMAGETAG__` with that release's **immutable
 `sha-<shortsha>` tag** — the tag `.forgejo/workflows/container-image.yml`
 publishes on every merge to `main` — then apply per §2 (quoted, D12). The
@@ -125,23 +135,31 @@ the PEM block from the GitHub App (runbook §1.5); `SESSION_KEY` is base64 of
 exactly 32 bytes (e.g. `openssl rand 32 | base64`) — already base64, do not
 re-encode.
 
-**Registry pull secret — optional hardening, created per environment.** If the
-`gigawhat/autopen` GHCR package is private, create a pull secret in the target
-namespace **out-of-band**. It is not referenced by any manifest in this tree
-(a missing secret would break kind applies); wiring it into the overlay is the
-post-merge hardening change, not this one:
+**Registry pull secret — required for prod, created per environment.** The
+Deployment's pod spec references the pull secret
+(`imagePullSecrets: [registry-pull]`, the post-merge overlay hardening — ruling
+t_a806808d R-6, card t_cc52d873). The `gigawhat/autopen` registry package on
+this instance is private (it is created private with the repo), so create the
+secret in the target namespace **out-of-band, before the first apply**. It
+never lives in git (REQ-41):
 
 ```sh
-kubectl create secret docker-registry ghcr-pull -n <namespace> \
-  --docker-server=ghcr.io \
-  --docker-username="<ghcr-username>" \
-  --docker-password="<ghcr-pat-or-token>"
+kubectl create secret docker-registry registry-pull -n <namespace> \
+  --docker-server=forgejo.tailf3731.ts.net \
+  --docker-username="<registry-username>" \
+  --docker-password="<registry-token>"
 ```
 
-The same treatment applies to a ServiceAccount: if your environment needs one,
-create it per environment out-of-band until the hardening change wires it into
-the overlay — the pod spec already sets `automountServiceAccountToken: false`,
-so no token is handed to the app in the meantime.
+A kind cluster needs no such secret: the image arrives via `kind load` and
+`imagePullPolicy: IfNotPresent` means the kubelet never pulls a preloaded
+image, so a pod starts fine with the secret absent (verified on kind,
+t_cc52d873) — the overlay stays kind-safe.
+
+**ServiceAccount — in the render, nothing to pre-create.** The ServiceAccount
+`autopen` is part of the prod render (post-merge overlay hardening): the named
+pod identity, with `automountServiceAccountToken: false` set both on the
+ServiceAccount and in the base pod spec — the app makes no Kubernetes API
+calls, so no token is ever mounted.
 
 ## 6. Configuration — where the 13 vars live
 
