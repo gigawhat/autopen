@@ -26,9 +26,8 @@ spec:
       containers:
         - name: autopen
           image: __REGISTRY__/__IMAGE__
-          # Published to forgejo.tailf3731.ts.net/gigawhat/autopen (this
-          # instance's container registry) by
-          # .forgejo/workflows/container-image.yml (push to main); the base keeps
+          # Published to ghcr.io/gigawhat/autopen by
+          # .github/workflows/container-image.yml (push to main); the base keeps
           # the untagged token — the prod overlay resolves name + tag (D9′).
           # Local/kind clusters get the image via `kind load`, so a pull must
           # not be required.

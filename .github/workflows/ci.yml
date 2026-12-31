@@ -8,11 +8,6 @@
 # this workflow (any branch, diff-detected in-job) and on pull requests
 # against main (the `pull_request` paths filter below) — the same trigger
 # pattern as container-image.yml.
-#
-# Runner: the instance's self-hosted runner, labels [self-hosted, linux] — same
-# runner/label set proven by knaive/knaive on this Forgejo instance. The job
-# image ships git+curl only, so tools bootstrap download-only into the
-# workspace (no sudo/apt), each sha256-verified against an inline digest.
 name: ci
 
 on:
@@ -25,22 +20,22 @@ on:
       - 'scripts/parity-diff.sh'   # C14 (no "k8s" in the name — listed explicitly)
       - 'scripts/*.jq'             # k8s-policy.jq, k8s-canonical.jq (C14)
       - 'test/k8s-baseline/**'     # parity baseline, migration-only fixture (C14)
-      - '.forgejo/workflows/ci.yml'
+      - '.github/workflows/ci.yml'
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: false # queue behind the single runner; never abort an in-flight gate
+  cancel-in-progress: false
 
 jobs:
   golang:
     name: golang
     # push only: with the pull_request trigger added, the PR event would
-    # otherwise double-run the Go gates on the single shared runner.
+    # otherwise double-run the Go gates.
     if: ${{ github.event_name == 'push' }}
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - name: Checkout
@@ -114,31 +109,46 @@ jobs:
   e2e:
     name: e2e
     needs: [golang]
-    # A-31/REQ-54: the throwaway-account credential set lives in repo secrets;
-    # the job runs only when all eight required values are present. Without them
-    # the e2e package is a clean skip (verified both ways), so a secretless CI
-    # stays green and the real E2E runs for Gate A once the secrets land.
     # Push only: the pull_request event (k8s-gate coverage) must not re-run the
     # Go gates or the e2e suite.
-    if: ${{ github.event_name == 'push' && secrets.E2E_GITHUB_TOKEN && secrets.E2E_SESSION_KEY && secrets.GITHUB_APP_ID && secrets.GITHUB_CLIENT_ID && secrets.GITHUB_CLIENT_SECRET && secrets.GITHUB_APP_PRIVATE_KEY && secrets.E2E_OWNER && secrets.E2E_REPO }}
-    runs-on: [self-hosted, linux]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
     timeout-minutes: 30
-    env:
-      E2E_GITHUB_TOKEN: ${{ secrets.E2E_GITHUB_TOKEN }}
-      E2E_SESSION_KEY: ${{ secrets.E2E_SESSION_KEY }}
-      GITHUB_APP_ID: ${{ secrets.GITHUB_APP_ID }}
-      GITHUB_CLIENT_ID: ${{ secrets.GITHUB_CLIENT_ID }}
-      GITHUB_CLIENT_SECRET: ${{ secrets.GITHUB_CLIENT_SECRET }}
-      GITHUB_APP_PRIVATE_KEY: ${{ secrets.GITHUB_APP_PRIVATE_KEY }}
-      E2E_OWNER: ${{ secrets.E2E_OWNER }}
-      E2E_REPO: ${{ secrets.E2E_REPO }}
-      E2E_PR: ${{ secrets.E2E_PR }}
-      E2E_NONWRITER_TOKEN: ${{ secrets.E2E_NONWRITER_TOKEN }}
     steps:
+      # GitHub reserves the GITHUB_ secret prefix. Configure E2E_GITHUB_APP_ID,
+      # E2E_GITHUB_CLIENT_ID, E2E_GITHUB_CLIENT_SECRET, and E2E_GITHUB_APP_PRIVATE_KEY
+      # along with the other four required secrets checked below.
+      - name: Check required E2E secrets
+        id: check_secrets
+        env: &e2e-env
+          E2E_GITHUB_TOKEN: ${{ secrets.E2E_GITHUB_TOKEN }}
+          E2E_SESSION_KEY: ${{ secrets.E2E_SESSION_KEY }}
+          GITHUB_APP_ID: ${{ secrets.E2E_GITHUB_APP_ID }}
+          GITHUB_CLIENT_ID: ${{ secrets.E2E_GITHUB_CLIENT_ID }}
+          GITHUB_CLIENT_SECRET: ${{ secrets.E2E_GITHUB_CLIENT_SECRET }}
+          GITHUB_APP_PRIVATE_KEY: ${{ secrets.E2E_GITHUB_APP_PRIVATE_KEY }}
+          E2E_OWNER: ${{ secrets.E2E_OWNER }}
+          E2E_REPO: ${{ secrets.E2E_REPO }}
+          E2E_PR: ${{ secrets.E2E_PR }}
+          E2E_NONWRITER_TOKEN: ${{ secrets.E2E_NONWRITER_TOKEN }}
+        run: |
+          set -euo pipefail
+          for name in E2E_GITHUB_TOKEN E2E_SESSION_KEY GITHUB_APP_ID GITHUB_CLIENT_ID \
+            GITHUB_CLIENT_SECRET GITHUB_APP_PRIVATE_KEY E2E_OWNER E2E_REPO; do
+            if [ -z "${!name}" ]; then
+              echo "ready=false" >> "$GITHUB_OUTPUT"
+              echo "E2E skipped: required secrets are not configured."
+              exit 0
+            fi
+          done
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
       - name: Checkout
+        if: steps.check_secrets.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Bootstrap Go 1.27.5
+        if: steps.check_secrets.outputs.ready == 'true'
         run: |
           set -euo pipefail
           TOOLS="$GITHUB_WORKSPACE/.tools"
@@ -161,10 +171,13 @@ jobs:
 
       # Command 1 (setup only, not a gate): prime the module cache.
       - name: go mod download
+        if: steps.check_secrets.outputs.ready == 'true'
         run: go mod download
 
       # Command 9 — gated end-to-end (A-31/REQ-54)
       - name: go test -race ./e2e/
+        if: steps.check_secrets.outputs.ready == 'true'
+        env: *e2e-env
         run: go test -race ./e2e/
 
   validate-k8s-manifests:
@@ -176,7 +189,7 @@ jobs:
     # No `needs` — independent of the Go gates. Blocking steps have NO
     # continue-on-error; the only advisory step (kube-linter, §4.3) is by
     # design never a failure.
-    runs-on: [self-hosted, linux]
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
       # The spec's pins (k8s-validation.md §2): full x.y.z — kubeconform rejects
@@ -201,7 +214,7 @@ jobs:
           # The path spec this job guards — kept in sync with the `on.pull_request.paths`
           # list: the k8s tree, the C14 toolchain (scripts + jq filters), the
           # parity baseline, and this workflow.
-          PATTERN='^(deploy/k8s/|scripts/(_k8s|validate-k8s|render-k8s|parity-diff)\.sh$|scripts/.*\.jq$|test/k8s-baseline/|\.forgejo/workflows/ci\.yml$)'
+          PATTERN='^(deploy/k8s/|scripts/(_k8s|validate-k8s|render-k8s|parity-diff)\.sh$|scripts/.*\.jq$|test/k8s-baseline/|\.github/workflows/ci\.yml$)'
           if [ "$EVENT" = "pull_request" ]; then
             # The workflow-level paths filter already matched — trust it.
             changed=true
@@ -232,15 +245,12 @@ jobs:
           set -euo pipefail
           BIN="$GITHUB_WORKSPACE/.bin"
           mkdir -p "$BIN"
-          # The runner workspace persists across runs, so the first run's
-          # downloads are the cache: skip the download when the binary is
-          # already present with the exact pinned digest (stricter than a
-          # version-string guard — no per-tool version-flag parsing).
+          # Reuse any binary already present with the exact pinned digest.
           # Entry: name | download-url | download-digest | binary-digest | inner-file (archives)
           install_tool() {
             local name="$1" url="$2" dl_digest="$3" bin_digest="$4" inner="${5:-}" got
             if [ -x "$BIN/$name" ] && [ "$(sha256sum "$BIN/$name" | cut -d' ' -f1)" = "$bin_digest" ]; then
-              echo "$name: pinned binary present — reusing (persistent workspace)"
+              echo "$name: pinned binary present — reusing"
               return 0
             fi
             curl -fsSL -o "$BIN/$name.dl" "$url"
@@ -282,8 +292,6 @@ jobs:
         if: steps.k8s.outputs.k8s == 'true'
         run: |
           set -euo pipefail
-          # The persistent workspace may hold a previous run's renders — the
-          # artifact must be exactly this run's output.
           rm -rf "$GITHUB_WORKSPACE/rendered"
           # No args = every kustomization under deploy/k8s (base + every overlay),
           # each rendered then schema-checked then policy-checked; exit 0 = green,
@@ -324,7 +332,7 @@ jobs:
         # always(): on a gate failure the renders are the post-mortem; on
         # success they double as the review artifact.
         if: always() && steps.k8s.outputs.k8s == 'true'
-        uses: forgejo/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: rendered-manifests
           path: rendered/

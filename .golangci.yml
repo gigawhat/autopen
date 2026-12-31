@@ -1,4 +1,4 @@
-# golangci-lint v2 config (binary version pinned in .forgejo/workflows/ci.yml).
+# golangci-lint v2 config (binary version pinned in .github/workflows/ci.yml).
 # Linters: `default: none` + explicit enables => deterministic set independent of
 # the binary version's defaults; later cards add linters here (C0-owned file).
 # Formatters: gofmt only — the gate's command 3 is `gofmt -l .`, so the lint gate

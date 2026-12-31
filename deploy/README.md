@@ -1,8 +1,8 @@
 # autopen — Kubernetes deployment
 
 This directory holds the deploy-ready Kubernetes artifacts for the published
-`forgejo.tailf3731.ts.net/gigawhat/autopen` image (this instance's container
-registry), rendered with **Kustomize** (this phase's rendering entrypoint —
+`ghcr.io/gigawhat/autopen` image on GitHub Container Registry, rendered with
+**Kustomize** (this phase's rendering entrypoint —
 there is no Helm chart; OOS-21).
 
 The tree is:
@@ -44,7 +44,7 @@ kubectl kustomize deploy/k8s/base
 
 # Inspect the deployable environment (8 resources — the base seven plus the
 # ServiceAccount `autopen`; vs the base the image line is now
-# forgejo.tailf3731.ts.net/gigawhat/autopen:__IMAGETAG__ plus the §5 overlay
+# ghcr.io/gigawhat/autopen:__IMAGETAG__ plus the §5 overlay
 # hardening):
 kubectl kustomize deploy/k8s/overlays/prod
 
@@ -96,14 +96,13 @@ the canonical image:
 # deploy/k8s/overlays/prod/kustomization.yaml
 images:
   - name: __REGISTRY__/__IMAGE__
-    newName: forgejo.tailf3731.ts.net/gigawhat/autopen
+    newName: ghcr.io/gigawhat/autopen
     newTag: __IMAGETAG__
 ```
 
-so the rendered image line is `forgejo.tailf3731.ts.net/gigawhat/autopen:
-__IMAGETAG__`. To roll
+so the rendered image line is `ghcr.io/gigawhat/autopen:__IMAGETAG__`. To roll
 a specific release, substitute `__IMAGETAG__` with that release's **immutable
-`sha-<shortsha>` tag** — the tag `.forgejo/workflows/container-image.yml`
+`sha-<shortsha>` tag** — the tag `.github/workflows/container-image.yml`
 publishes on every merge to `main` — then apply per §2 (quoted, D12). The
 mutable `latest` tag is never tracked in this tree, and `:latest` is a blocking
 C14 failure (`no-latest-image`), so every apply rolls a named, immutable build.
@@ -138,16 +137,17 @@ re-encode.
 **Registry pull secret — required for prod, created per environment.** The
 Deployment's pod spec references the pull secret
 (`imagePullSecrets: [registry-pull]`, the post-merge overlay hardening — ruling
-t_a806808d R-6, card t_cc52d873). The `gigawhat/autopen` registry package on
-this instance is private (it is created private with the repo), so create the
-secret in the target namespace **out-of-band, before the first apply**. It
-never lives in git (REQ-41):
+t_a806808d R-6, card t_cc52d873). For the private `gigawhat/autopen` GHCR
+package, use a GitHub account with package read access and a personal access
+token (classic) with `read:packages`. Create or update the secret in the target
+namespace **out-of-band, before the first GHCR rollout**. It never lives in
+git (REQ-41):
 
 ```sh
 kubectl create secret docker-registry registry-pull -n <namespace> \
-  --docker-server=forgejo.tailf3731.ts.net \
-  --docker-username="<registry-username>" \
-  --docker-password="<registry-token>"
+  --docker-server=ghcr.io \
+  --docker-username="<github-username>" \
+  --docker-password="<github-token>"
 ```
 
 A kind cluster needs no such secret: the image arrives via `kind load` and
