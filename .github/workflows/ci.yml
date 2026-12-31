@@ -115,7 +115,7 @@ jobs:
 
       # Command 7 — unit + integration (race)
       - name: go test -race
-        run: go test -race ./...
+        run: go test -race -count=1 ./...
 
       # Command 5 — lint (.golangci.yml; binary version pinned above)
       - name: golangci-lint run
