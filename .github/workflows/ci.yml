@@ -1,6 +1,7 @@
 # ci.yml — CI for the autopen module (C12; PLAN.md A-30). On every push the
-# `golang` job runs gate commands 2, 4, 7, 5 (PLAN.md §Verification Strategy)
-# in order; the `e2e` job (command 9, REQ-54) is gated on its CI secrets (A-31).
+# `golang` job runs gate commands 2, 7, 5 (PLAN.md §Verification Strategy)
+# in order, with govet covered by the lint gate; the `e2e` job (command 9,
+# REQ-54) is gated on its CI secrets (A-31).
 # The `validate-k8s-manifests` job is the C14 k8s manifest gate
 # (docs/k8s-validation.md §7): it renders every Kustomize overlay under
 # deploy/k8s and fails the merge on schema (kubeconform -strict) or blocking
@@ -41,13 +42,20 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
+      - name: Cache Go toolchain
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: .tools/go
+          key: go-toolchain-${{ runner.os }}-${{ runner.arch }}-1.27.5
+
       - name: Bootstrap Go 1.27.5
+        id: go-cache
         run: |
           set -euo pipefail
           TOOLS="$GITHUB_WORKSPACE/.tools"
           mkdir -p "$TOOLS"
           export PATH="$TOOLS/go/bin:$PATH"
-          if [ "$(go env GOVERSION 2>/dev/null || echo none)" != "go1.27.5" ]; then
+          if [ "$(GOTOOLCHAIN=local "$TOOLS/go/bin/go" env GOVERSION 2>/dev/null || echo none)" != "go1.27.5" ]; then
             curl -fsSL -o "$TOOLS/go.tgz" "https://go.dev/dl/go1.27.5.linux-amd64.tar.gz"
             want="174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91"
             got=$(sha256sum "$TOOLS/go.tgz" | cut -d' ' -f1)
@@ -61,6 +69,17 @@ jobs:
           fi
           echo "$TOOLS/go/bin" >> "$GITHUB_PATH"
           go version
+          echo "build=$(go env GOCACHE)" >> "$GITHUB_OUTPUT"
+          echo "modules=$(go env GOMODCACHE)" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Go and golangci-lint data
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: |
+            ${{ steps.go-cache.outputs.build }}
+            ${{ steps.go-cache.outputs.modules }}
+            ~/.cache/golangci-lint
+          key: go-data-${{ runner.os }}-${{ runner.arch }}-1.27.5-lint-2.16.0-${{ hashFiles('go.mod', 'go.sum', '.golangci.yml') }}
 
       - name: Bootstrap golangci-lint v2.16.0
         run: |
@@ -93,10 +112,6 @@ jobs:
       # Command 2 — build
       - name: go build
         run: go build ./...
-
-      # Command 4 — static vet
-      - name: go vet
-        run: go vet ./...
 
       # Command 7 — unit + integration (race)
       - name: go test -race
@@ -146,6 +161,13 @@ jobs:
       - name: Checkout
         if: steps.check_secrets.outputs.ready == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Restore Go toolchain
+        if: steps.check_secrets.outputs.ready == 'true'
+        uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+        with:
+          path: .tools/go
+          key: go-toolchain-${{ runner.os }}-${{ runner.arch }}-1.27.5
 
       - name: Bootstrap Go 1.27.5
         if: steps.check_secrets.outputs.ready == 'true'
