@@ -6,7 +6,7 @@
 > validation toolchain); this document is authored by `t_31a249e5`.
 >
 > **Scope boundary.** This card owns `scripts/*` and `test/k8s-baseline/*` and this
-> document. It does **not** own `deploy/**` (C10), `.forgejo/workflows/**` (C12),
+> document. It does **not** own `deploy/**` (C10), `.github/workflows/**` (C12),
 > `.gitignore` (O-3b delegate to `t_eb84c0e4`), or `docs/PLAN.md` (rule 10). The
 > CI job that *runs* these scripts is C12's file; this spec hands it the exact
 > commands, pins and expected exit codes (§7).
@@ -26,8 +26,7 @@ exactly the same verdict as the merge gate — no "works on my machine" divergen
 
 ## 2. Toolchain (pinned, download-only)
 
-The Forgejo runner image ships **git + curl only** (no sudo/apt). CI therefore
-downloads each **single static binary** into the workspace and prepends it to
+GitHub Actions downloads each **single static binary** into the workspace and prepends it to
 `PATH`; every download is **sha256-verified** against the digest below before use.
 No `latest`, no package manager. Locally the same names resolve from `PATH`
 (e.g. homebrew) and the scripts accept either.
@@ -194,9 +193,8 @@ artifact** for post-mortem. (The `.gitignore` entry for that dir is owned by
 
 ## 7. CI wiring handoff (to `t_eb84c0e4` / C12)
 
-`.forgejo/workflows/ci.yml` is **C12's** file — this card does not edit it. The
-gate is a new job that, after the existing bootstrap pattern (git+curl runner,
-sha256-verified downloads into `.bin`), runs:
+`.github/workflows/ci.yml` runs the gate after bootstrapping the tools with
+sha256-verified downloads into `.bin`:
 
 ```sh
 mkdir -p .bin && chmod +x .bin/*                       # after curl'ing the §2 binaries

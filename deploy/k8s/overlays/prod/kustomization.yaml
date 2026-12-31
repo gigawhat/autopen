@@ -27,9 +27,7 @@ patches:
 # Canonical image name + per-release pin enter HERE, never in the base (ruling
 # t_a806808d D9′; verified against the frozen C14 scripts). newTag is substituted
 # out-of-band with the release's sha-<shortsha> like every other token (D6/D12).
-# The registry is this instance's container registry — the single source of
-# truth for the canonical name is docs/notes/container-image.md.
 images:
   - name: __REGISTRY__/__IMAGE__
-    newName: forgejo.tailf3731.ts.net/gigawhat/autopen
+    newName: ghcr.io/gigawhat/autopen
     newTag: __IMAGETAG__

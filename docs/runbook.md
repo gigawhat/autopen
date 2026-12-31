@@ -83,7 +83,7 @@ contract: "each documented once in `docs/runbook.md`"):
 | Value | Token(s) in manifests | Appears in | Example |
 |---|---|---|---|
 | k8s namespace | `__NAMESPACE__` | all 7 manifests | `autopen` |
-| Container image | `__IMAGETAG__` | the prod render's `deployment.yaml` `image:` line — the base's `__REGISTRY__/__IMAGE__` resolves to `forgejo.tailf3731.ts.net/gigawhat/autopen` via the overlay `images:` transformer | the release's immutable `sha-<shortsha>` tag, quoted (D12) |
+| Container image | `__IMAGETAG__` | the prod render's `deployment.yaml` `image:` line — the base's `__REGISTRY__/__IMAGE__` resolves to `ghcr.io/gigawhat/autopen` via the overlay `images:` transformer | the release's immutable `sha-<shortsha>` tag, quoted (D12) |
 | Public hostname (TLS) | `__HOSTNAME__` | `ingress.yaml` | `autopen.example.com` |
 | TLS issuer | `__TLS_ISSUER__` | `ingress.yaml` | `letsencrypt-prod` |
 | Ingress class | `__INGRESS_CLASS__` | `ingress.yaml` | `ingress-nginx` |
@@ -134,12 +134,12 @@ no such secret — the image arrives via `kind load` and
 `imagePullPolicy: IfNotPresent` means the kubelet never pulls a preloaded image.
 
 The MVP has **no CD pipeline** (OOS-22); image publishing now runs in
-`.forgejo/workflows/container-image.yml` (build → publish
-`forgejo.tailf3731.ts.net/gigawhat/autopen` on merge to `main`), and deploys stay the
+`.github/workflows/container-image.yml` (build → publish
+`ghcr.io/gigawhat/autopen` on merge to `main`), and deploys stay the
 local or kind cluster: build the image (gate command 10, `docker build -t autopen:dev .`),
 tag it `local/app:dev`, load it into the cluster (e.g. `kind load docker-image`), and set
 the rendered `image:` line to `"local/app:dev"` in place of
-`forgejo.tailf3731.ts.net/gigawhat/autopen:__IMAGETAG__` (the kind flow, design note D9).
+`ghcr.io/gigawhat/autopen:__IMAGETAG__` (the kind flow, design note D9).
 
 Environment values, the out-of-band Secrets, and image pinning for all of this are
 documented in [deploy/README.md](deploy/README.md).

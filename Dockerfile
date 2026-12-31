@@ -1,8 +1,7 @@
 # autopen — production container image (PLAN.md C10, A-29).
 #
-# Canonical image reference: forgejo.tailf3731.ts.net/gigawhat/autopen — the
-# repo's own container registry on the Forgejo instance; lowercased org/repo,
-# the single name the publish workflow and the deploy manifests must use.
+# Canonical image reference: ghcr.io/gigawhat/autopen — the name used by the
+# publish workflow and the deployment manifests.
 # Tag contract: sha-<shortsha> (immutable) plus latest on main. See
 # docs/notes/container-image.md for the full handoff (port, entrypoint,
 # probes, build args, base-image pins).
@@ -10,7 +9,7 @@
 # Base images are pinned by TAG AND DIGEST for reproducible builds. The
 # digests are the multi-arch manifest-list digests captured 2026-12-11 (the
 # golang index resolves to Go 1.27.5, matching the CI bootstrap in
-# .forgejo/workflows/ci.yml). Re-pin procedure: docker/BASE_IMAGES.md.
+# .github/workflows/ci.yml). Re-pin procedure: docker/BASE_IMAGES.md.
 #
 # Build args (all optional — CI passes them on publish):
 #   VERSION     -> org.opencontainers.image.version   (default 0.1.0)
@@ -51,7 +50,7 @@ ARG GIT_SHA
 ARG BUILD_DATE
 LABEL org.opencontainers.image.title="autopen" \
       org.opencontainers.image.description="Break-glass GitHub PR approval service — single stateless Go binary" \
-      org.opencontainers.image.source="https://forgejo.tailf3731.ts.net/gigawhat/autopen" \
+      org.opencontainers.image.source="https://github.com/gigawhat/autopen" \
       org.opencontainers.image.revision="$GIT_SHA" \
       org.opencontainers.image.version="$VERSION" \
       org.opencontainers.image.created="$BUILD_DATE" \

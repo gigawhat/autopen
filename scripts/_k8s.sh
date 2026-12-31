@@ -6,8 +6,8 @@
 # file) before sourcing, so sibling .jq filters resolve regardless of CWD.
 #
 # Toolchain is download-only and version-pinned (see docs/k8s-validation.md §2):
-# the Forgejo runner image ships git+curl only (no sudo/apt), so CI fetches each
-# single binary into $K8S_TOOLS_DIR and prepends it to PATH. Locally the same
+# GitHub Actions fetches each binary into the workspace and prepends the tool
+# directory to PATH. Locally the same
 # names resolve from PATH (e.g. homebrew). We never depend on a package manager.
 
 : "${K8S_SCRIPT_DIR:?_k8s.sh: caller must set K8S_SCRIPT_DIR before sourcing}"

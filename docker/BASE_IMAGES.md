@@ -15,7 +15,7 @@
 | Runtime | `gcr.io/distroless/static-debian12:nonroot` | `sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab` | static Go runtime, `nonroot` user = 65532:65532; platforms amd64/arm64/arm/ppc64le/s390x linux |
 
 Both are the images PLAN.md A-29 pins for C10. The builder's Go version
-matches the CI bootstrap in `.forgejo/workflows/ci.yml` (go1.27.5,
+matches the CI bootstrap in `.github/workflows/ci.yml` (go1.27.5,
 sha256-verified from go.dev), so gate builds and image builds use the same
 toolchain.
 

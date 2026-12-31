@@ -1,14 +1,13 @@
 # Keep the docker build context minimal and secret-free. The builder stage
 # needs only Go sources (plus embedded web templates/static) and go.mod/go.sum;
 # everything else is excluded so it can never leak into a layer (PLAN.md C10;
-# the build gate in .forgejo/workflows/ci.yml never needed any of this either).
+# the build gate in .github/workflows/ci.yml does not need any of this either).
 
 # VCS — never in an image
 .git
 .gitignore
 
 # CI / platform / container / deploy files — not needed to compile the binary
-.forgejo/
 .github/
 deploy/
 docker/
