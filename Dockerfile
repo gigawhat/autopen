@@ -1,3 +1,4 @@
+# syntax=docker/dockerfile:1
 # autopen — production container image (PLAN.md C10, A-29).
 #
 # Canonical image reference: ghcr.io/gigawhat/autopen — the name used by the
@@ -31,17 +32,21 @@ ARG VERSION=0.1.0
 ARG GIT_SHA=unknown
 ARG BUILD_DATE=unknown
 
-FROM golang:1.27@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS build
+FROM golang:1.27@sha256:69a66737734b5ce5a8fd0d5f4a6f2cfa052d4c5771d9617947b0603680551deb AS deps
 WORKDIR /src
 # Lockfile first, source second: the dependency layer caches across
 # source-only changes. go.sum pins every module hash — deterministic install,
 # no floating upgrades.
 COPY go.mod go.sum ./
 RUN go mod download
+
+FROM deps AS build
 COPY . .
 # CGO off: the distroless static base has no libc, a cgo binary would not
 # run (A-29). -trimpath drops source paths; -s -w strips symbols.
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/autopen ./cmd/autopen
+RUN --mount=type=cache,target=/go/pkg/mod,from=deps,source=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /out/autopen ./cmd/autopen
 
 FROM gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 
