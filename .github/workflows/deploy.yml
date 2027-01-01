@@ -36,6 +36,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event_name == 'workflow_run' && 'refs/heads/main' || github.sha }}
           persist-credentials: false
 
       - name: Resolve deployment image tag
@@ -45,6 +46,13 @@ jobs:
           PUBLISHED_SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           set -euo pipefail
+          if [[ -n "$PUBLISHED_SHA" ]]; then
+            main_sha="$(git rev-parse HEAD)"
+            if [[ "$PUBLISHED_SHA" != "$main_sha" ]]; then
+              echo "::error::Published commit $PUBLISHED_SHA is stale; current main is $main_sha. Refusing automatic deployment."
+              exit 1
+            fi
+          fi
           sha="${PUBLISHED_SHA:-$GITHUB_SHA}"
           tag="${IMAGE_TAG:-sha-${sha:0:7}}"
           if [[ ! "$tag" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]]; then
