@@ -1,0 +1,60 @@
+apiVersion: knaive.io/v1alpha1
+kind: BackendApp
+metadata:
+  name: autopen
+  namespace: autopen
+spec:
+  image:
+    repository: ghcr.io/gigawhat/autopen
+    tag: latest
+  replicas: 1
+  port: 8080
+  servicePort: 80
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 500m
+      memory: 128Mi
+  livenessProbe:
+    httpGet:
+      path: /healthz
+      port: 8080
+  readinessProbe:
+    httpGet:
+      path: /readyz
+      port: 8080
+  envVars:
+    - name: GITHUB_APP_ID
+      valueFrom:
+        secretKeyRef:
+          name: autopen-secrets
+          key: GITHUB_APP_ID
+    - name: GITHUB_CLIENT_ID
+      valueFrom:
+        secretKeyRef:
+          name: autopen-secrets
+          key: GITHUB_CLIENT_ID
+    - name: GITHUB_APP_PRIVATE_KEY
+      valueFrom:
+        secretKeyRef:
+          name: autopen-secrets
+          key: GITHUB_APP_PRIVATE_KEY
+    - name: GITHUB_CLIENT_SECRET
+      valueFrom:
+        secretKeyRef:
+          name: autopen-secrets
+          key: GITHUB_CLIENT_SECRET
+    - name: SESSION_KEY
+      valueFrom:
+        secretKeyRef:
+          name: autopen-secrets
+          key: SESSION_KEY
+  ingress:
+    enabled: true
+    className: tailscale
+    host: autopen.tailf3731.ts.net
+    path: /
+    tls:
+      enabled: true
