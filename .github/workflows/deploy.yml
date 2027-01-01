@@ -1,0 +1,116 @@
+name: Deploy autopen to k3s-1
+
+on:
+  workflow_run:
+    workflows: [container-image]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: Existing GHCR tag (defaults to sha-<first 7 characters of the main commit>)
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-k3s-1
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
+      (github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      KUBECTL_VERSION: v1.37.2
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Resolve deployment image tag
+        id: image
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+          PUBLISHED_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          sha="${PUBLISHED_SHA:-$GITHUB_SHA}"
+          tag="${IMAGE_TAG:-sha-${sha:0:7}}"
+          if [[ ! "$tag" =~ ^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,127}$ ]]; then
+            echo "::error::image_tag must be a valid container image tag"
+            exit 1
+          fi
+          printf 'tag=%s\n' "$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Check required deploy secrets
+        env:
+          TS_OAUTH_CLIENT_ID: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          TS_OAUTH_SECRET: ${{ secrets.TS_OAUTH_SECRET }}
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          for name in TS_OAUTH_CLIENT_ID TS_OAUTH_SECRET KUBECONFIG_B64; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing required repository secret: $name"
+              exit 1
+            fi
+          done
+
+      - name: Connect to Tailscale
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
+          oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
+          tags: tag:ci-deploy
+
+      - name: Install kubectl
+        run: |
+          set -euo pipefail
+          bin="$RUNNER_TEMP/autopen-bin"
+          mkdir -p "$bin"
+          url="https://dl.k8s.io/release/$KUBECTL_VERSION/bin/linux/amd64/kubectl"
+          curl -fsSL "$url" -o "$bin/kubectl"
+          checksum="$(curl -fsSL "$url.sha256")"
+          printf '%s  %s\n' "$checksum" "$bin/kubectl" | sha256sum --check
+          chmod +x "$bin/kubectl"
+          printf '%s\n' "$bin" >> "$GITHUB_PATH"
+
+      - name: Set up kubeconfig
+        env:
+          KUBECONFIG_B64: ${{ secrets.KUBECONFIG_B64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          export KUBECONFIG="$RUNNER_TEMP/autopen-kubeconfig"
+          printf '%s' "$KUBECONFIG_B64" | base64 --decode > "$KUBECONFIG"
+          printf 'KUBECONFIG=%s\n' "$KUBECONFIG" >> "$GITHUB_ENV"
+          kubectl version --request-timeout=15s
+
+      - name: Apply BackendApp and wait for rollout
+        env:
+          IMAGE_TAG: ${{ steps.image.outputs.tag }}
+        run: |
+          set -euo pipefail
+          generation="$(
+            sed "s/^    tag: latest$/    tag: \"$IMAGE_TAG\"/" deploy/knaive/backendapp.yaml |
+              kubectl -n autopen apply --server-side -f - -o jsonpath='{.metadata.generation}'
+          )"
+          kubectl -n autopen wait backendapp/autopen --timeout=180s \
+            --for="jsonpath={.status.observedGeneration}=$generation"
+          kubectl -n autopen rollout status deployment/autopen --timeout=240s
+          kubectl -n autopen wait backendapp/autopen --for=condition=Ready --timeout=120s
+
+      - name: Remove kubeconfig
+        if: always()
+        run: rm -f -- "$RUNNER_TEMP/autopen-kubeconfig"
