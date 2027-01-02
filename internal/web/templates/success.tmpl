@@ -1,16 +1,24 @@
 {{template "base" .}}
 {{define "title"}}Approved — autopen{{end}}
+{{define "header-account"}}{{template "account" .}}{{end}}
 {{define "content"}}
-<h1>Approved</h1>
-<p class="message">Approved. View the review on GitHub: <a href="{{.ReviewURL}}">{{.ReviewURL}}</a></p>
-{{if .StaleHint}}<p class="hint" role="status">{{.StaleHint}}</p>{{end}}
-<p class="caveat">{{.CodeOwner}}</p>
+<section class="card">
+<div class="status-icon approved">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m8 12 2.5 2.5 5.5-5.5"/></svg>
+</div>
+<header class="card-heading">
+<p class="eyebrow">Approval outcome</p>
+<h1 id="page-title">Approved</h1>
+<p class="message review">Approved. View the review on GitHub: <a class="button primary review-link" href="{{.ReviewURL}}"><span>{{.ReviewURL}}</span>
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 5h6v6m0-6-8 8m-2-8H5v14h14v-4"/></svg>
+</a></p>
+</header>
+{{if .StaleHint}}<p class="callout hint" role="status">{{template "icon-info"}}<span>{{.StaleHint}}</span></p>{{end}}
+<p class="callout caveat">{{template "icon-warning"}}<span>{{.CodeOwner}}</span></p>
 <dl class="facts">
-<div><dt>Request ID</dt><dd class="mono">{{.RequestID}}</dd></div>
+<div><dt>Request ID</dt><dd><code>{{.RequestID}}</code></dd></div>
 {{if .PRURL}}<div><dt>Pull request</dt><dd><a href="{{.PRURL}}">PR link</a></dd></div>{{end}}
 </dl>
-<form method="post" action="/logout">
-<input type="hidden" name="csrf" value="{{.CSRF}}">
-<button type="submit" class="secondary">Log out</button>
-</form>
+<a class="button secondary" href="/">New request</a>
+</section>
 {{end}}
