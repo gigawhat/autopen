@@ -1,24 +1,27 @@
 {{template "base" .}}
 {{define "title"}}Break-glass PR approvals — autopen{{end}}
+{{define "header-account"}}{{template "account" .}}{{end}}
 {{define "content"}}
-{{if .Notice}}<p class="notice" role="status">{{.Notice}}</p>{{end}}
-{{if .Error}}<p class="error" role="alert">{{.Error}}</p>{{end}}
-<h1>Break-glass PR approval</h1>
-<p>Signed in as <strong>{{.Login}}</strong>.</p>
-<form method="post" action="/requests" class="stack">
-<p>
+<section class="card">
+<header class="card-heading">
+<p class="eyebrow">Emergency access</p>
+<h1 id="page-title">Break-glass PR approval</h1>
+<p class="message">Request an emergency review from the autopen GitHub App. Your reason is recorded in the review.</p>
+</header>
+{{if .Notice}}<p class="callout notice" role="status">{{template "icon-info"}}<span>{{.Notice}}</span></p>{{end}}
+{{if .Error}}<p class="callout error" role="alert">{{template "icon-warning"}}<span>{{.Error}}</span></p>{{end}}
+<form method="post" action="/requests" class="request-form">
+<div>
 <label for="pr_url">Pull request URL</label>
-<input type="url" id="pr_url" name="pr_url" value="{{.PRURL}}" required autofocus>
-</p>
-<p>
-<label for="reason">Reason (10–5000 characters)</label>
-<textarea id="reason" name="reason" rows="5" required>{{.Reason}}</textarea>
-</p>
+<input type="url" id="pr_url" name="pr_url" value="{{.PRURL}}" placeholder="https://github.com/owner/repo/pull/123" required autofocus>
+</div>
+<div>
+<label for="reason">Reason</label>
+<textarea id="reason" name="reason" rows="5" aria-describedby="reason-length" placeholder="Explain why this PR needs emergency approval." required>{{.Reason}}</textarea>
+<p id="reason-length" class="field-hint">10–5000 characters</p>
+</div>
 <input type="hidden" name="csrf" value="{{.CSRF}}">
-<button type="submit">Request approval</button>
+<button type="submit" class="button primary">Request approval</button>
 </form>
-<form method="post" action="/logout">
-<input type="hidden" name="csrf" value="{{.CSRF}}">
-<button type="submit" class="secondary">Log out</button>
-</form>
+</section>
 {{end}}
