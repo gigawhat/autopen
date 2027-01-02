@@ -307,7 +307,7 @@ func (f *fakeGitHub) oauthToken(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "bad form", http.StatusBadRequest)
 		return
 	}
-	wantRedirect := "http://" + f.srv.URL[len("http://"):] + "/login/callback"
+	wantRedirect := "https://autopen.example.com/login/callback"
 	w.Header().Set("Content-Type", "application/x-www-form-urlencoded")
 	switch {
 	case kv.Get("code") == "good-code" && kv.Get("redirect_uri") == wantRedirect:
@@ -467,6 +467,7 @@ func newTestClient(t *testing.T, f *fakeGitHub, keyPEM []byte) *Client {
 		GitHubAPIBase:       f.srv.URL,
 		GitHubWebHost:       "http://" + u.Host,
 		GitHubGraphQLURL:    f.srv.URL + "/graphql",
+		PublicBaseURL:       "https://autopen.example.com/",
 	})
 }
 

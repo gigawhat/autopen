@@ -6,6 +6,7 @@ data:
   # Required, no default (C2 contract) — set per GitHub App / environment.
   GITHUB_APP_ID: "__GITHUB_APP_ID__"
   GITHUB_CLIENT_ID: "__GITHUB_CLIENT_ID__"
+  PUBLIC_BASE_URL: "https://__HOSTNAME__"
   GITHUB_API_BASE: "https://api.github.com"
   REQUIRE_AUTHOR: "false"
   PERMISSION_AFFILIATION: "direct"

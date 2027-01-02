@@ -161,15 +161,15 @@ pod identity, with `automountServiceAccountToken: false` set both on the
 ServiceAccount and in the base pod spec — the app makes no Kubernetes API
 calls, so no token is ever mounted.
 
-## 6. Configuration — where the 13 vars live
+## 6. Configuration — where the 14 vars live
 
-The service validates all 13 vars at startup and fails fast on any missing or
+The service validates all 14 vars at startup and fails fast on any missing or
 invalid value (C2 contract; the table of record is `docs/runbook.md` §3.4).
 
 | Location (in the render) | Vars |
 |---|---|
 | ConfigMap `autopen` — concrete defaults | `GITHUB_API_BASE`, `REQUIRE_AUTHOR`, `PERMISSION_AFFILIATION`, `ALLOW_DRAFTS`, `RATE_USER_PER_HOUR`, `RATE_REPO_PER_HOUR`, `ADDR`, `LOG_LEVEL` |
-| ConfigMap `autopen` — tokens, substituted out-of-band | `GITHUB_APP_ID`, `GITHUB_CLIENT_ID` |
+| ConfigMap `autopen` — tokens, substituted out-of-band | `GITHUB_APP_ID`, `GITHUB_CLIENT_ID`, `PUBLIC_BASE_URL` (from `__HOSTNAME__`) |
 | Secret `autopen` — tokens, substituted out-of-band | `GITHUB_APP_PRIVATE_KEY`, `GITHUB_CLIENT_SECRET`, `SESSION_KEY` |
 
 All are injected via the container's `envFrom` (ConfigMap + Secret refs).

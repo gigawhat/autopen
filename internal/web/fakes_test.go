@@ -471,7 +471,11 @@ func (f *fakeGitHub) serveGraphQL(w http.ResponseWriter, r *http.Request) {
 
 // oauthToken serves the access-token exchange (JSON, per C4's parser).
 func (f *fakeGitHub) oauthToken(w http.ResponseWriter, r *http.Request) {
-	f.record(r)
+	form, err := url.ParseQuery(f.record(r))
+	if err != nil || form.Get("redirect_uri") != f.callbackURL {
+		f.writeJSON(w, http.StatusBadRequest, []byte(`{"error":"redirect_uri_mismatch"}`))
+		return
+	}
 	s := f.snapshot()
 	if s.oauthError != "" {
 		raw, _ := json.Marshal(map[string]any{"error": s.oauthError, "error_description": "the code was invalid"})
@@ -625,6 +629,11 @@ func newIntegStack(t *testing.T, scn scen, opt integOpt) *integStack {
 	sc.oauthToken, sc.oauthError, sc.oauthCancel = scn.oauthToken, scn.oauthError, scn.oauthCancel
 	gh.set(sc)
 
+	web := httptest.NewUnstartedServer(nil)
+	t.Cleanup(web.Close)
+	publicBase := "https://" + web.Listener.Addr().String()
+	gh.callbackURL = publicBase + "/login/callback"
+
 	// Real config from env (C2). The fake URL is host-only https, which
 	// Load accepts and derives the web host + GraphQL URL from.
 	t.Setenv("GITHUB_APP_ID", "6169938")
@@ -632,6 +641,7 @@ func newIntegStack(t *testing.T, scn scen, opt integOpt) *integStack {
 	t.Setenv("GITHUB_API_BASE", gh.url())
 	t.Setenv("GITHUB_CLIENT_ID", "Iv1.integ")
 	t.Setenv("GITHUB_CLIENT_SECRET", integClientSecret)
+	t.Setenv("PUBLIC_BASE_URL", publicBase)
 	t.Setenv("SESSION_KEY", sessionKeyB64)
 	if opt.requireAuthor {
 		t.Setenv("REQUIRE_AUTHOR", "true")
@@ -671,13 +681,8 @@ func newIntegStack(t *testing.T, scn scen, opt integOpt) *integStack {
 
 	shut := false
 	reg := prometheus.NewRegistry()
-	handler := New(cfg, ghClient, rl, audit.NewEmitter(logger), reg, func() bool { return shut })
-
-	web := httptest.NewTLSServer(handler)
-	t.Cleanup(web.Close)
-
-	// The login flow routes the authorize 302 back to the web callback.
-	gh.callbackURL = web.URL + "/login/callback"
+	web.Config.Handler = New(cfg, ghClient, rl, audit.NewEmitter(logger), reg, func() bool { return shut })
+	web.StartTLS()
 
 	client, err := newTestClient(web.Certificate(), gh.cert())
 	if err != nil {

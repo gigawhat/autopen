@@ -71,10 +71,10 @@ func randomKey32() []byte {
 	return b
 }
 
-// allVars is the 13-var contract, for env cleanup.
+// allVars is the 14-var contract, for env cleanup.
 var allVars = []string{
 	"GITHUB_APP_ID", "GITHUB_APP_PRIVATE_KEY", "GITHUB_API_BASE",
-	"GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET", "SESSION_KEY",
+	"GITHUB_CLIENT_ID", "GITHUB_CLIENT_SECRET", "PUBLIC_BASE_URL", "SESSION_KEY",
 	"REQUIRE_AUTHOR", "PERMISSION_AFFILIATION", "ALLOW_DRAFTS",
 	"RATE_USER_PER_HOUR", "RATE_REPO_PER_HOUR", "ADDR", "LOG_LEVEL",
 }
@@ -99,7 +99,7 @@ func cleanEnv(t *testing.T) {
 	}
 }
 
-// validEnv is a fully valid 13-var environment.
+// validEnv is a fully valid 14-var environment.
 func validEnv() map[string]string {
 	return map[string]string{
 		"GITHUB_APP_ID":          "12345",
@@ -107,6 +107,7 @@ func validEnv() map[string]string {
 		"GITHUB_API_BASE":        "https://api.github.com",
 		"GITHUB_CLIENT_ID":       "iv1.abc123",
 		"GITHUB_CLIENT_SECRET":   "ghs_secretvalue",
+		"PUBLIC_BASE_URL":        "https://autopen.example.com",
 		"SESSION_KEY":            base64.StdEncoding.EncodeToString(randomKey32()),
 		"REQUIRE_AUTHOR":         "false",
 		"PERMISSION_AFFILIATION": "direct",
@@ -143,6 +144,9 @@ func TestLoad(t *testing.T) {
 			}
 			if c.GitHubAPIBase != "https://api.github.com" {
 				t.Errorf("GitHubAPIBase = %q", c.GitHubAPIBase)
+			}
+			if c.PublicBaseURL != "https://autopen.example.com" {
+				t.Errorf("PublicBaseURL = %q", c.PublicBaseURL)
 			}
 			if len(c.SessionKey) != 32 {
 				t.Errorf("SessionKey len = %d, want 32", len(c.SessionKey))
@@ -193,6 +197,17 @@ func TestLoad(t *testing.T) {
 		{name: "client id empty", overrides: map[string]string{"GITHUB_CLIENT_ID": ""}, wantErr: "GITHUB_CLIENT_ID"},
 		{name: "client secret missing", unset: []string{"GITHUB_CLIENT_SECRET"}, wantErr: "GITHUB_CLIENT_SECRET"},
 		{name: "client secret empty", overrides: map[string]string{"GITHUB_CLIENT_SECRET": ""}, wantErr: "GITHUB_CLIENT_SECRET"},
+
+		// PUBLIC_BASE_URL — required HTTPS origin
+		{name: "public base missing", unset: []string{"PUBLIC_BASE_URL"}, wantErr: "PUBLIC_BASE_URL"},
+		{name: "public base empty", overrides: map[string]string{"PUBLIC_BASE_URL": ""}, wantErr: "PUBLIC_BASE_URL"},
+		{name: "public base HTTP", overrides: map[string]string{"PUBLIC_BASE_URL": "http://autopen.example.com"}, wantErr: "PUBLIC_BASE_URL"},
+		{name: "public base no host", overrides: map[string]string{"PUBLIC_BASE_URL": "https://:443"}, wantErr: "PUBLIC_BASE_URL"},
+		{name: "public base path", overrides: map[string]string{"PUBLIC_BASE_URL": "https://autopen.example.com/path"}, wantErr: "PUBLIC_BASE_URL"},
+		{name: "public base query", overrides: map[string]string{"PUBLIC_BASE_URL": "https://autopen.example.com?x=y"}, wantErr: "PUBLIC_BASE_URL"},
+		{name: "public base fragment", overrides: map[string]string{"PUBLIC_BASE_URL": "https://autopen.example.com#x"}, wantErr: "PUBLIC_BASE_URL"},
+		{name: "public base credentials", overrides: map[string]string{"PUBLIC_BASE_URL": "https://user:password@autopen.example.com"}, wantErr: "PUBLIC_BASE_URL"},
+		{name: "public base port and trailing slash", overrides: map[string]string{"PUBLIC_BASE_URL": "https://autopen.example.com:8443/"}},
 
 		// SESSION_KEY — base64 of exactly 32 bytes
 		{name: "session key missing", unset: []string{"SESSION_KEY"}, wantErr: "SESSION_KEY"},
@@ -297,7 +312,7 @@ func TestLoad(t *testing.T) {
 	}
 }
 
-// TestLoadDefaults asserts the Default column of the C2 table: only the five
+// TestLoadDefaults asserts the Default column of the C2 table: only the six
 // required vars set, everything else falls back.
 func TestLoadDefaults(t *testing.T) {
 	cleanEnv(t)
@@ -404,6 +419,7 @@ func TestValid(t *testing.T) {
 		{"bad level", func(c *Config) { c.LogLevel = "trace" }, "LOG_LEVEL"},
 		{"empty client id", func(c *Config) { c.GitHubClientID = "" }, "GITHUB_CLIENT_ID"},
 		{"empty client secret", func(c *Config) { c.GitHubClientSecret = "" }, "GITHUB_CLIENT_SECRET"},
+		{"invalid public base", func(c *Config) { c.PublicBaseURL = "not a URL" }, "PUBLIC_BASE_URL"},
 		{"short session key", func(c *Config) { c.SessionKey = c.SessionKey[:31] }, "SESSION_KEY"},
 		{"unparseable app key", func(c *Config) { c.GitHubAppPrivateKey = []byte("junk") }, "GITHUB_APP_PRIVATE_KEY"},
 		{"stale web host", func(c *Config) { c.GitHubWebHost = "https://evil.example" }, "GITHUB_API_BASE"},
