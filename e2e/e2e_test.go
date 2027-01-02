@@ -77,6 +77,7 @@ func TestGatedE2E(t *testing.T) {
 	// stays unset so C2 derives the real GitHub endpoints (api.github.com and
 	// github.com) — exactly what the throwaway PR URL on github.com expects.
 	t.Setenv("SESSION_KEY", gate["E2E_SESSION_KEY"])
+	t.Setenv("PUBLIC_BASE_URL", "https://autopen.example.com")
 	cfg, err := config.Load()
 	if err != nil {
 		t.Fatalf("config.Load (real GitHub): %v", err)
@@ -286,6 +287,7 @@ func TestBinarySmoke(t *testing.T) {
 		"GITHUB_API_BASE":        gh.url,
 		"GITHUB_CLIENT_ID":       "Iv1.smoke",
 		"GITHUB_CLIENT_SECRET":   "smoke-client-secret",
+		"PUBLIC_BASE_URL":        "https://" + addr,
 		"SESSION_KEY":            base64.StdEncoding.EncodeToString(sessKey),
 		"ADDR":                   addr,
 	} {

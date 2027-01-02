@@ -39,7 +39,7 @@ func TestExchangeCodeSuccessForm(t *testing.T) {
 	if kv.Get("code") != "good-code" {
 		t.Errorf("code = %q, want good-code", kv.Get("code"))
 	}
-	wantRedirect := "http://" + hostOf(f) + "/login/callback"
+	wantRedirect := "https://autopen.example.com/login/callback"
 	if kv.Get("redirect_uri") != wantRedirect {
 		t.Errorf("redirect_uri = %q, want %q (the App-registered callback)", kv.Get("redirect_uri"), wantRedirect)
 	}
@@ -132,10 +132,4 @@ func TestVerifyUser401(t *testing.T) {
 	if got := f.userHitCount(); got != 2 {
 		t.Errorf("GET /user hits = %d, want 2 (failures are not cached)", got)
 	}
-}
-
-func hostOf(f *fakeGitHub) string {
-	u := f.srv.URL
-	u = strings.TrimPrefix(u, "http://")
-	return u
 }

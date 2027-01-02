@@ -22,9 +22,10 @@ autopen is a **new standalone GitHub App** (PRD decision D4) — one App per env
      matches the App's prior reviews by `<slug>[bot]` (A-5/A-44), so pick the slug
      deliberately — it appears as the reviewer on every approved PR.
    - **Callback URL:** `https://__HOSTNAME__/login/callback` — the deployed Ingress hostname
-     (§3) plus the `/login/callback` route. The callback URL registered on the App is
-     authoritative: the service never sends a `redirect_uri` (PLAN.md §Interfaces, HTTP
-     table). The Ingress must serve this path with TLS (§3.3).
+     (§3) plus the `/login/callback` route. GitHub uses this registered URL for the
+     browser redirect. The service sends `PUBLIC_BASE_URL` plus `/login/callback` in the
+     token exchange, so it must match the registered URL. The Ingress must serve
+     this path with TLS (§3.3).
    - **Webhook:** none. The MVP has no webhook endpoint (OOS-12) — leave both fields empty.
 3. **Repository permissions — least privilege (REQ-40, matrix A-6):**
 
@@ -84,7 +85,7 @@ contract: "each documented once in `docs/runbook.md`"):
 |---|---|---|---|
 | k8s namespace | `__NAMESPACE__` | all 7 manifests | `autopen` |
 | Container image | `__IMAGETAG__` | the prod render's `deployment.yaml` `image:` line — the base's `__REGISTRY__/__IMAGE__` resolves to `ghcr.io/gigawhat/autopen` via the overlay `images:` transformer | the release's immutable `sha-<shortsha>` tag, quoted (D12) |
-| Public hostname (TLS) | `__HOSTNAME__` | `ingress.yaml` | `autopen.example.com` |
+| Public hostname (TLS) | `__HOSTNAME__` | `ingress.yaml`, `configmap.yaml` | `autopen.example.com` |
 | TLS issuer | `__TLS_ISSUER__` | `ingress.yaml` | `letsencrypt-prod` |
 | Ingress class | `__INGRESS_CLASS__` | `ingress.yaml` | `ingress-nginx` |
 
@@ -154,11 +155,11 @@ PodMonitor CRDs — plain YAML only (OOS-21); no image publishing or release aut
 `/history` page (OOS-5). The full scope lists are in `docs/PRD.md` and
 [docs/PLAN.md](docs/PLAN.md) §MVP Scope.
 
-### 3.4 Configuration — the 13 vars (C2 contract)
+### 3.4 Configuration — the 14 vars (C2 contract)
 
 The service validates every var at startup and **fails fast** (non-zero exit, clear message)
 on any missing or invalid value (REQ-41/43). The 3 secrets go in the k8s **Secret**
-(env-injected, never logged, never in URLs); the other 10 go in the **ConfigMap**.
+(env-injected, never logged, never in URLs); the other 11 go in the **ConfigMap**.
 
 | Var | Required | Default | In | Notes |
 |---|---|---|---|---|
@@ -167,6 +168,7 @@ on any missing or invalid value (REQ-41/43). The 3 secrets go in the k8s **Secre
 | `GITHUB_API_BASE` | no | `https://api.github.com` | ConfigMap | path `/` or `/api/v3`; GHES in §6 |
 | `GITHUB_CLIENT_ID` | yes | — | ConfigMap | the App's Client ID |
 | `GITHUB_CLIENT_SECRET` | yes | — | **Secret** | never logged, never in URLs |
+| `PUBLIC_BASE_URL` | yes | — | ConfigMap | autopen's public HTTPS origin, e.g. `https://autopen.example.com` |
 | `SESSION_KEY` | yes | — | **Secret** | base64 of **exactly 32 bytes** (e.g. `openssl rand 32 \| base64`) |
 | `REQUIRE_AUTHOR` | no | `false` | ConfigMap | bool — restrict break-glass to the PR author |
 | `PERMISSION_AFFILIATION` | no | `direct` | ConfigMap | `direct` \| `all` (case-insensitive; `all` is supported but not E2E-tested, A-8) |

@@ -25,6 +25,8 @@ spec:
     httpGet:
       path: /readyz
       port: 8080
+  env:
+    PUBLIC_BASE_URL: "https://autopen.tailf3731.ts.net"
   envVars:
     - name: GITHUB_APP_ID
       valueFrom:

@@ -25,15 +25,14 @@ const (
 // ExchangeCode trades the OAuth authorize code for a user access token.
 // POST {web}/login/oauth/access_token with the client credentials and the
 // code. redirect_uri is sent because the token endpoint enforces that it
-// matches the callback URL registered on the App (spike: omitted →
-// error=redirect_uri_mismatch); the registered callback is the A-16 web host
-// plus the /login/callback route (PLAN HTTP table).
+// matches the callback URL registered on the App: autopen's public origin plus
+// the /login/callback route.
 func (c *Client) ExchangeCode(ctx context.Context, code string) (string, error) {
 	form := url.Values{
 		"client_id":     {c.cfg.GitHubClientID},
 		"client_secret": {c.cfg.GitHubClientSecret},
 		"code":          {code},
-		"redirect_uri":  {c.cfg.GitHubWebHost + callbackPath},
+		"redirect_uri":  {strings.TrimSuffix(c.cfg.PublicBaseURL, "/") + callbackPath},
 	}
 	req, err := http.NewRequestWithContext(
 		withMeta(ctx),

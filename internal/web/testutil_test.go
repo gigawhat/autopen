@@ -457,6 +457,7 @@ func validConfig() config.Config {
 		GitHubAPIBase:         "https://api.github.com",
 		GitHubWebHost:         "https://github.com",
 		GitHubGraphQLURL:      "https://api.github.com/graphql",
+		PublicBaseURL:         "https://autopen.example.com",
 		SessionKey:            testKey(),
 		PermissionAffiliation: "direct",
 		AllowDrafts:           true,

@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: Apache-2.0
 
 // Package config is autopen's sole env reader (PLAN.md C2): it owns the
-// complete 13-var contract, so no other package reads os.Getenv. Load
+// complete 14-var contract, so no other package reads os.Getenv. Load
 // validates every row at startup and fails fast; error messages name the
 // var, never its value (REQ-17, REQ-41). Config is startup-only (OOS-23).
 package config
@@ -36,6 +36,7 @@ type Config struct {
 	GitHubAPIBase         string // default https://api.github.com
 	GitHubWebHost         string // derived (A-16): api.github.com → github.com; https://<h>/api/v3 → https://<h>
 	GitHubGraphQLURL      string // derived (A-16): <apiBase minus /api/v3> + /graphql
+	PublicBaseURL         string // HTTPS origin for the OAuth callback
 	SessionKey            []byte // exactly 32 bytes
 	RequireAuthor         bool
 	PermissionAffiliation Affiliation
@@ -54,6 +55,7 @@ const (
 	errGitHubAPIBasePath     = "GITHUB_API_BASE: path must be / or /api/v3"
 	errGitHubClientID        = "GITHUB_CLIENT_ID: must be non-empty"
 	errGitHubClientSecret    = "GITHUB_CLIENT_SECRET: must be non-empty"
+	errPublicBaseURL         = "PUBLIC_BASE_URL: must be an https origin without credentials, path, query, or fragment"
 	errSessionKey            = "SESSION_KEY: must be base64 of exactly 32 bytes"
 	errSessionKeyBytes       = "SESSION_KEY: must be exactly 32 bytes"
 	errRequireAuthor         = "REQUIRE_AUTHOR: must be a boolean"
@@ -86,7 +88,7 @@ type spec struct {
 	apply    func(c *Config, raw string) error
 }
 
-// specs is the complete 13-var contract, one row per var.
+// specs is the complete 14-var contract, one row per var.
 var specs = []spec{
 	{"GITHUB_APP_ID", true, "", func(c *Config, v string) error {
 		id, err := strconv.ParseInt(v, 10, 64)
@@ -122,6 +124,13 @@ var specs = []spec{
 			return errors.New(errGitHubClientSecret)
 		}
 		c.GitHubClientSecret = v
+		return nil
+	}},
+	{"PUBLIC_BASE_URL", true, "", func(c *Config, v string) error {
+		if err := checkPublicBaseURL(v); err != nil {
+			return err
+		}
+		c.PublicBaseURL = v
 		return nil
 	}},
 	{"SESSION_KEY", true, "", func(c *Config, v string) error {
@@ -245,6 +254,7 @@ func (c Config) Valid() error {
 		return nil
 	}())
 	add(checkPEMKey(string(c.GitHubAppPrivateKey)))
+	add(checkPublicBaseURL(c.PublicBaseURL))
 	add(func() error {
 		if len(c.SessionKey) != 32 {
 			return errors.New(errSessionKeyBytes)
@@ -313,6 +323,15 @@ func checkAPIBase(s string) error {
 	// url.Parse leaves the path empty for a host-only URL.
 	if path := u.Path; path != "" && path != "/" && path != "/api/v3" {
 		return errors.New(errGitHubAPIBasePath)
+	}
+	return nil
+}
+
+func checkPublicBaseURL(s string) error {
+	u, err := url.Parse(s)
+	if err != nil || u.Scheme != "https" || u.Hostname() == "" || u.User != nil ||
+		(u.EscapedPath() != "" && u.EscapedPath() != "/") || u.ForceQuery || u.RawQuery != "" || strings.Contains(s, "#") {
+		return errors.New(errPublicBaseURL)
 	}
 	return nil
 }
