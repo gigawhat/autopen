@@ -266,7 +266,7 @@ jobs:
           tag="${TAGS%%,*}"
           port=$((20000 + RANDOM % 20000))
           name="autopen-smoke-$RANDOM-$$"
-          # The 5 required:true vars of internal/config/config.go (C2) in
+          # The required vars of internal/config/config.go (C2) in
           # valid shape — dummies suffice: the probes answer without
           # contacting GitHub (OOS-24). The App key is the throwaway fixture
           # documented in the header (valid EC P-256 PEM; never a credential).
@@ -283,6 +283,7 @@ jobs:
             -e "GITHUB_APP_PRIVATE_KEY=$smoke_key" \
             -e GITHUB_CLIENT_ID=ci-smoke \
             -e GITHUB_CLIENT_SECRET=ci-smoke-secret \
+            -e PUBLIC_BASE_URL=https://autopen.example.com \
             -e "SESSION_KEY=$session_key" \
             -p "127.0.0.1:${port}:8080" "$tag" 2>"$GITHUB_WORKSPACE/smoke-run.log")"; then
             cat "$GITHUB_WORKSPACE/smoke-run.log"
